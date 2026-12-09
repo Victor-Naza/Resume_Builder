@@ -48,7 +48,14 @@ export interface HeaderContent {
   role: string;
   email: string;
   phone: string;
+  /** Texto exibido no curriculo. O editor monta a partir dos campos abaixo (formatLocation). */
   location: string;
+  /** Rua e numero (opcional). */
+  street: string;
+  neighborhood: string;
+  city: string;
+  /** Sigla da UF. */
+  state: string;
   website: string;
   linkedIn: string;
   github: string;
@@ -230,6 +237,10 @@ export const headerContentSchema = z.object({
   email: z.string().default(""),
   phone: z.string().default(""),
   location: z.string().default(""),
+  street: z.string().default(""),
+  neighborhood: z.string().default(""),
+  city: z.string().default(""),
+  state: z.string().default(""),
   website: z.string().default(""),
   linkedIn: z.string().default(""),
   github: z.string().default("")
@@ -314,6 +325,10 @@ export const buildDefaultResumeContent = (): ResumeContent => ({
     email: "email@exemplo.com",
     phone: "(11) 99999-9999",
     location: "Cidade, Estado",
+    street: "",
+    neighborhood: "",
+    city: "",
+    state: "",
     website: "",
     linkedIn: "linkedin.com/in/seuperfil",
     github: "github.com/seuusuario"
@@ -506,6 +521,108 @@ export const resumeToSections = (content: ResumeContent): ResumeTextSection[] =>
       .map((item) => sectionItemToText(section.type, item))
       .filter((item) => item.heading || item.meta || item.body)
   }));
+
+/* ------------------------------ endereco ------------------------------ */
+
+export type LocationParts = Pick<HeaderContent, "street" | "neighborhood" | "city" | "state">;
+
+export const brazilianStates = [
+  ["AC", "Acre"], ["AL", "Alagoas"], ["AP", "Amapá"], ["AM", "Amazonas"], ["BA", "Bahia"], ["CE", "Ceará"],
+  ["DF", "Distrito Federal"], ["ES", "Espírito Santo"], ["GO", "Goiás"], ["MA", "Maranhão"], ["MT", "Mato Grosso"],
+  ["MS", "Mato Grosso do Sul"], ["MG", "Minas Gerais"], ["PA", "Pará"], ["PB", "Paraíba"], ["PR", "Paraná"],
+  ["PE", "Pernambuco"], ["PI", "Piauí"], ["RJ", "Rio de Janeiro"], ["RN", "Rio Grande do Norte"],
+  ["RS", "Rio Grande do Sul"], ["RO", "Rondônia"], ["RR", "Roraima"], ["SC", "Santa Catarina"], ["SP", "São Paulo"],
+  ["SE", "Sergipe"], ["TO", "Tocantins"]
+] as const;
+
+const plain = (value: string): string =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+
+/** "CE", "ce" ou "Ceará" -> "CE"; o que nao for estado -> "". */
+export const toStateCode = (value: string): string => {
+  const text = plain(value);
+  const match = brazilianStates.find(([code, name]) => plain(code) === text || plain(name) === text);
+  return match ? match[0] : "";
+};
+
+/** "Rua X, 120 - Centro, Fortaleza - CE". Ordem e separadores usuais de endereco no Brasil. */
+export const formatLocation = (parts: LocationParts): string => {
+  const clean = (value: string) => value.trim();
+  return joinFilled(
+    [
+      joinFilled([clean(parts.street), clean(parts.neighborhood)], " - "),
+      joinFilled([clean(parts.city), clean(parts.state)], " - ")
+    ],
+    ", "
+  );
+};
+
+const STREET_PATTERN = /^(rua|r\.|avenida|av\.?|travessa|tv\.?|alameda|al\.|estrada|rodovia|rod\.|pra[çc]a|largo|servid[ãa]o|beco|quadra|qd\.?)\s/i;
+const NUMBER_PATTERN = /^(n[º°o.]?\s*)?\d+[a-z]?(\s|$)/i;
+
+/**
+ * Separa um endereco digitado em um campo so ("Rua X, 120 - Bairro Centro, Fortaleza/CE").
+ * Melhor esforco: o que nao der para reconhecer fica inteiro em cidade, sem perder texto.
+ */
+export const parseLocation = (text: string): LocationParts => {
+  const parts: LocationParts = { street: "", neighborhood: "", city: "", state: "" };
+  const segments = text
+    .split(/\s*[,/]\s*|\s+[-–—]\s+/)
+    .map((segment) => segment.trim())
+    .filter(Boolean);
+
+  // Sozinho, "São Paulo" e cidade; so a sigla ("SP") vira estado.
+  const last = segments.at(-1) ?? "";
+  const state = segments.length > 1 || last.length === 2 ? toStateCode(last) : "";
+  if (state) {
+    parts.state = state;
+    segments.pop();
+  }
+
+  const rest: string[] = [];
+  for (let index = 0; index < segments.length; index += 1) {
+    const segment = segments[index];
+    const neighborhood = /^bairro:?\s+(.+)/i.exec(segment);
+    if (neighborhood) {
+      parts.neighborhood = neighborhood[1];
+    } else if (STREET_PATTERN.test(segment)) {
+      let street = segment;
+      while (index + 1 < segments.length && NUMBER_PATTERN.test(segments[index + 1])) {
+        index += 1;
+        street += `, ${segments[index]}`;
+      }
+      parts.street = joinFilled([parts.street, street], ", ");
+    } else {
+      rest.push(segment);
+    }
+  }
+
+  if (!parts.state && !parts.street && !parts.neighborhood) {
+    return { ...parts, city: text.trim() };
+  }
+
+  parts.city = rest.pop() ?? "";
+  if (rest.length && !parts.neighborhood) {
+    parts.neighborhood = rest.pop() ?? "";
+  }
+  parts.street = joinFilled([parts.street, ...rest], ", ");
+  return parts;
+};
+
+/** Campos do endereco para editar: os salvos, se ainda batem com o texto exibido; senao, separa o texto. */
+export const locationPartsOf = (header: HeaderContent): LocationParts => {
+  const saved: LocationParts = {
+    street: header.street ?? "",
+    neighborhood: header.neighborhood ?? "",
+    city: header.city ?? "",
+    state: header.state ?? ""
+  };
+  return formatLocation(saved) === header.location.trim() ? saved : parseLocation(header.location);
+};
 
 export const headerContactLine = (header: HeaderContent): string =>
   joinFilled([header.email, header.phone, header.location, header.website, header.linkedIn, header.github].map((value) => value.trim()), " | ");

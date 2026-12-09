@@ -11,7 +11,10 @@ import {
  * Aplicar nunca apaga: secoes do curriculo que nao vieram no arquivo continuam como estao.
  */
 
-export const headerFieldLabels: Record<keyof HeaderContent, string> = {
+/** Campos comparados na importacao. Rua, bairro, cidade e UF vem do texto de "location". */
+type HeaderDisplayField = Exclude<keyof HeaderContent, "street" | "neighborhood" | "city" | "state">;
+
+export const headerFieldLabels: Record<HeaderDisplayField, string> = {
   fullName: "Nome",
   role: "Cargo",
   email: "E-mail",
@@ -23,7 +26,7 @@ export const headerFieldLabels: Record<keyof HeaderContent, string> = {
 };
 
 export interface HeaderFieldChange {
-  field: keyof HeaderContent;
+  field: HeaderDisplayField;
   before: string;
   after: string;
 }
@@ -75,7 +78,7 @@ const itemsSignature = (section: ResumeSection) =>
   normalize(section.items.map((item) => JSON.stringify(sectionItemToText(section.type, item))).join("|"));
 
 export const diffImport = (current: ResumeDto, incoming: AiImportResultDto): ImportDiff => {
-  const header = (Object.keys(headerFieldLabels) as Array<keyof HeaderContent>)
+  const header = (Object.keys(headerFieldLabels) as HeaderDisplayField[])
     .map((field) => ({ field, before: current.content.header[field] ?? "", after: incoming.content.header[field] ?? "" }))
     .filter((change) => change.after.trim() && normalize(change.after) !== normalize(change.before));
 

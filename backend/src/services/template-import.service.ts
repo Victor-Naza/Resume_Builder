@@ -322,6 +322,11 @@ const normalizeHeader = (rawHeader: unknown, fallback: HeaderContent): HeaderCon
     email: toSafeText(source.email, 120) || fallback.email,
     phone: toSafeText(source.phone, 80) || fallback.phone,
     location: toSafeText(source.location, 120) || fallback.location,
+    // O editor separa o texto em rua, bairro, cidade e UF (locationPartsOf).
+    street: fallback.street ?? "",
+    neighborhood: fallback.neighborhood ?? "",
+    city: fallback.city ?? "",
+    state: fallback.state ?? "",
     website: toSafeText(source.website, 160) || fallback.website,
     linkedIn: toSafeText(source.linkedIn ?? source.linkedin, 160) || fallback.linkedIn,
     github: toSafeText(source.github, 160) || fallback.github
