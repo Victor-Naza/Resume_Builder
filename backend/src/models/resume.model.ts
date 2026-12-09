@@ -209,6 +209,9 @@ export interface ResumeShareRecord {
   token: string;
   views: number;
   createdAt: Date;
+  passwordHash: string | null;
+  /** Muda a cada troca de senha: invalida acessos liberados com a senha anterior. */
+  passwordUpdatedAt: string | null;
 }
 
 interface ResumeShareRow {
@@ -216,30 +219,50 @@ interface ResumeShareRow {
   token: string;
   views: number;
   created_at: string;
+  password_hash: string | null;
+  password_updated_at: string | null;
 }
+
+const shareColumns = "resume_id, token, views, created_at, password_hash, password_updated_at";
 
 const toShareRecord = (row: ResumeShareRow): ResumeShareRecord => ({
   resumeId: row.resume_id,
   token: row.token,
   views: Number(row.views),
-  createdAt: new Date(row.created_at)
+  createdAt: new Date(row.created_at),
+  passwordHash: row.password_hash ?? null,
+  passwordUpdatedAt: row.password_updated_at ?? null
 });
 
 export const findShareByResume = async (resumeId: string): Promise<ResumeShareRecord | null> => {
-  const row = queryOne<ResumeShareRow>(
-    "SELECT resume_id, token, views, created_at FROM resume_shares WHERE resume_id = ?",
+  const row = queryOne<ResumeShareRow>(`SELECT ${shareColumns} FROM resume_shares WHERE resume_id = ?`, resumeId);
+  return row ? toShareRecord(row) : null;
+};
+
+export const findShareByToken = async (token: string): Promise<ResumeShareRecord | null> => {
+  const row = queryOne<ResumeShareRow>(`SELECT ${shareColumns} FROM resume_shares WHERE token = ?`, token);
+  return row ? toShareRecord(row) : null;
+};
+
+export const setSharePassword = async (resumeId: string, passwordHash: string | null): Promise<ResumeShareRecord | null> => {
+  execute(
+    "UPDATE resume_shares SET password_hash = ?, password_updated_at = ? WHERE resume_id = ?",
+    passwordHash,
+    passwordHash ? nowIso() : null,
     resumeId
   );
-  return row ? toShareRecord(row) : null;
+  return findShareByResume(resumeId);
 };
 
 export const createShareRecord = async (resumeId: string): Promise<ResumeShareRecord> => {
   const row: ResumeShareRow = {
     resume_id: resumeId,
-    // 128 bits aleatorios: o link e a unica "senha" do curriculo publico.
+    // 128 bits aleatorios: sem senha, o link e a unica protecao do curriculo publico.
     token: crypto.randomBytes(16).toString("base64url"),
     views: 0,
-    created_at: nowIso()
+    created_at: nowIso(),
+    password_hash: null,
+    password_updated_at: null
   };
 
   execute(

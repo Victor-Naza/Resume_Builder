@@ -39,15 +39,7 @@ import { VersionsPanel } from "../views/editor/VersionsPanel";
 import { useToast } from "../views/feedback/Toaster";
 import { ResumePreview } from "../views/ResumePreview";
 import { ResumeDocument, type ResumeDocumentHandle } from "../views/document/ResumeDocument";
-
-const downloadBlob = (blob: Blob, fileName: string) => {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = fileName;
-  anchor.click();
-  URL.revokeObjectURL(url);
-};
+import { downloadBlob } from "../models/utils/download";
 
 const buildPayload = (resume: ResumeDto): UpdateResumeInput => ({
   title: resume.title,

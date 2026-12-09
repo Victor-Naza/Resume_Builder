@@ -51,7 +51,10 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config as (typeof error.config & { _retry?: boolean }) | undefined;
 
-    const isAuthEndpoint = typeof originalRequest?.url === "string" && originalRequest.url.startsWith("/auth/");
+    // /public/ responde 401 quando o link pede senha: nao tem nada a ver com a sessao do usuario.
+    const isAuthEndpoint =
+      typeof originalRequest?.url === "string" &&
+      (originalRequest.url.startsWith("/auth/") || originalRequest.url.startsWith("/public/"));
 
     if (!originalRequest || originalRequest._retry || isAuthEndpoint || error.response?.status !== 401) {
       throw withServerMessage(error);

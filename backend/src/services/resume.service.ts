@@ -1,5 +1,7 @@
+import bcrypt from "bcrypt";
 import type {
   PublicResumeDto,
+  ShareAccessDto,
   ResumeShareDto,
   CreateResumeInput,
   CreateVersionInput,
@@ -9,11 +11,15 @@ import type {
 } from "@curriculo/shared";
 import { buildDefaultResumeContent, defaultTheme } from "@curriculo/shared";
 import { HttpError } from "../lib/errors.js";
+import { isValidShareAccess, SHARE_ACCESS_TTL_SECONDS, signShareAccess } from "../lib/jwt.js";
+import { createRateLimiter } from "../lib/rate-limit.js";
 import {
   createShareRecord,
   deleteShareRecord,
   findResumeByShareToken,
   findShareByResume,
+  findShareByToken,
+  setSharePassword as setSharePasswordRecord,
   incrementShareViews,
   createResumeRecord,
   createResumeVersionRecord,
@@ -172,20 +178,70 @@ export const disableShare = async (userId: string, resumeId: string): Promise<vo
   await deleteShareRecord(resume.id);
 };
 
-const findSharedOrThrow = async (token: string) => {
-  const resume = token ? await findResumeByShareToken(token) : null;
-  if (!resume) {
+const PASSWORD_REQUIRED = "PASSWORD_REQUIRED";
+/** 10 tentativas de senha a cada 15 min por link e IP. */
+const unlockLimiter = createRateLimiter({ limit: 10, windowMs: 15 * 60 * 1000 });
+
+export const setSharePassword = async (userId: string, resumeId: string, password: string | null): Promise<ResumeShareDto> => {
+  const resume = await getOwnedResumeOrThrow(resumeId, userId);
+  if (!(await findShareByResume(resume.id))) {
+    throw new HttpError(404, "Ative o link antes de definir uma senha");
+  }
+
+  const updated = await setSharePasswordRecord(resume.id, password ? await bcrypt.hash(password, 10) : null);
+  return toResumeShareDto(updated!);
+};
+
+/** Link ativo e, se tiver senha, acesso liberado. */
+const findAccessibleShareOrThrow = async (token: string, access: string | undefined) => {
+  const share = token ? await findShareByToken(token) : null;
+  const resume = share ? await findResumeByShareToken(token) : null;
+  if (!share || !resume) {
     throw new HttpError(404, "Link invalido ou desativado");
   }
+
+  if (share.passwordHash && !(access && isValidShareAccess(access, token, share.passwordUpdatedAt ?? ""))) {
+    throw new HttpError(401, "Este currículo é protegido por senha.", PASSWORD_REQUIRED);
+  }
+
   return resume;
 };
 
-export const getPublicResume = async (token: string, options: { countView: boolean }): Promise<PublicResumeDto> => {
-  const resume = await findSharedOrThrow(token);
+export const unlockShare = async (token: string, password: string, clientKey: string): Promise<ShareAccessDto> => {
+  const share = token ? await findShareByToken(token) : null;
+  if (!share) {
+    throw new HttpError(404, "Link invalido ou desativado");
+  }
+
+  if (!share.passwordHash) {
+    // Sem senha: o acesso e livre, mas devolve um token valido para o frontend seguir o mesmo fluxo.
+    return { access: signShareAccess(token, ""), expiresInSeconds: SHARE_ACCESS_TTL_SECONDS };
+  }
+
+  const limiterKey = `${token}:${clientKey}`;
+  const waitSeconds = unlockLimiter.hit(limiterKey);
+  if (waitSeconds > 0) {
+    throw new HttpError(429, `Muitas tentativas. Tente de novo em ${Math.ceil(waitSeconds / 60)} min.`);
+  }
+
+  if (!(await bcrypt.compare(password, share.passwordHash))) {
+    throw new HttpError(401, "Senha incorreta.", "WRONG_PASSWORD");
+  }
+
+  unlockLimiter.reset(limiterKey);
+  return { access: signShareAccess(token, share.passwordUpdatedAt ?? ""), expiresInSeconds: SHARE_ACCESS_TTL_SECONDS };
+};
+
+export const getPublicResume = async (
+  token: string,
+  options: { countView: boolean; access?: string }
+): Promise<PublicResumeDto> => {
+  const resume = await findAccessibleShareOrThrow(token, options.access);
   if (options.countView) {
     await incrementShareViews(token);
   }
   return toPublicResumeDto(resume);
 };
 
-export const getPublicResumeForExport = async (token: string): Promise<ResumeDto> => toResumeDto(await findSharedOrThrow(token));
+export const getPublicResumeForExport = async (token: string, access?: string): Promise<ResumeDto> =>
+  toResumeDto(await findAccessibleShareOrThrow(token, access));

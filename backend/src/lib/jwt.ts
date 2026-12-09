@@ -25,3 +25,24 @@ export const verifyAccessToken = (token: string): { userId: string; email: strin
   };
 };
 
+
+/* Acesso a um link publico protegido por senha: vale so para aquele link e aquela senha. */
+
+const SHARE_ACCESS_AUDIENCE = "share-access";
+export const SHARE_ACCESS_TTL_SECONDS = 2 * 60 * 60;
+
+export const signShareAccess = (shareToken: string, passwordVersion: string): string =>
+  jwt.sign({ v: passwordVersion }, env.JWT_ACCESS_SECRET, {
+    subject: shareToken,
+    audience: SHARE_ACCESS_AUDIENCE,
+    expiresIn: SHARE_ACCESS_TTL_SECONDS
+  });
+
+export const isValidShareAccess = (access: string, shareToken: string, passwordVersion: string): boolean => {
+  try {
+    const payload = jwt.verify(access, env.JWT_ACCESS_SECRET, { audience: SHARE_ACCESS_AUDIENCE, subject: shareToken }) as jwt.JwtPayload;
+    return payload.v === passwordVersion;
+  } catch {
+    return false;
+  }
+};

@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   createResumeSchema,
   createVersionSchema,
+  sharePasswordSchema,
   updateResumeSchema
 } from "@curriculo/shared";
 import {
@@ -17,7 +18,9 @@ import {
   getResumeController,
   listResumesController,
   listVersionsController,
+  removeSharePasswordController,
   restoreVersionController,
+  setSharePasswordController,
   updateResumeController
 } from "../controllers/resume.controller.js";
 import { requireAuth } from "../middleware/require-auth.js";
@@ -40,5 +43,7 @@ router.get("/:id/export/docx", exportDocxController);
 router.get("/:id/share", getShareController);
 router.post("/:id/share", enableShareController);
 router.delete("/:id/share", disableShareController);
+router.put("/:id/share/password", validateBody(sharePasswordSchema), setSharePasswordController);
+router.delete("/:id/share/password", removeSharePasswordController);
 
 export default router;

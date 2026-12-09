@@ -11,6 +11,8 @@ import {
   getPublicResume,
   getPublicResumeForExport,
   getShare,
+  setSharePassword,
+  unlockShare,
   duplicateResume,
   getResume,
   getResumeForExport,
@@ -181,13 +183,43 @@ export const disableShareController: RequestHandler = async (req, res, next) => 
   }
 };
 
+export const setSharePasswordController: RequestHandler = async (req, res, next) => {
+  try {
+    const { password } = req.body as { password: string };
+    res.json({ share: await setSharePassword(req.auth!.userId, readResumeId(req.params.id), password) });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const removeSharePasswordController: RequestHandler = async (req, res, next) => {
+  try {
+    res.json({ share: await setSharePassword(req.auth!.userId, readResumeId(req.params.id), null) });
+  } catch (error) {
+    next(error);
+  }
+};
+
 /* Rotas publicas (sem login): so leem pelo token do link. */
+
+/** Acesso liberado pela senha: vem em header para nao aparecer em URL nem em log. */
+const readShareAccess = (req: Parameters<RequestHandler>[0]): string | undefined =>
+  req.get("x-share-access") || undefined;
+
+export const unlockShareController: RequestHandler = async (req, res, next) => {
+  try {
+    const { password } = req.body as { password: string };
+    res.json(await unlockShare(normalizeParam(req.params.token), password, req.ip ?? "unknown"));
+  } catch (error) {
+    next(error);
+  }
+};
 
 export const publicResumeController: RequestHandler = async (req, res, next) => {
   try {
     // ?view=0 nao conta visita (ex.: recarregar a pagina depois de baixar o PDF).
     const countView = req.query.view !== "0";
-    res.json(await getPublicResume(normalizeParam(req.params.token), { countView }));
+    res.json(await getPublicResume(normalizeParam(req.params.token), { countView, access: readShareAccess(req) }));
   } catch (error) {
     next(error);
   }
@@ -195,7 +227,7 @@ export const publicResumeController: RequestHandler = async (req, res, next) => 
 
 export const publicPdfController: RequestHandler = async (req, res, next) => {
   try {
-    const resume = await getPublicResumeForExport(normalizeParam(req.params.token));
+    const resume = await getPublicResumeForExport(normalizeParam(req.params.token), readShareAccess(req));
     sendFile(res, await exportPdf(resume), "application/pdf", `${buildExportBaseName(resume)}.pdf`);
   } catch (error) {
     next(error);

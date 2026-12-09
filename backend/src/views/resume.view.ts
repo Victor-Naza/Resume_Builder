@@ -28,7 +28,8 @@ export const toResumeDto = (resume: ResumeRecord): ResumeDto => ({
 export const toResumeShareDto = (share: ResumeShareRecord): ResumeShareDto => ({
   token: share.token,
   views: share.views,
-  createdAt: share.createdAt.toISOString()
+  createdAt: share.createdAt.toISOString(),
+  passwordProtected: Boolean(share.passwordHash)
 });
 
 export const toPublicResumeDto = (resume: ResumeRecord): PublicResumeDto => ({

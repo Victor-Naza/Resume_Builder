@@ -9,7 +9,7 @@ export const errorHandler = (
   _next: NextFunction
 ): void => {
   if (error instanceof HttpError) {
-    res.status(error.statusCode).json({ message: error.message });
+    res.status(error.statusCode).json(error.code ? { message: error.message, code: error.code } : { message: error.message });
     return;
   }
 

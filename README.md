@@ -165,6 +165,7 @@ Curriculos (requer `Authorization: Bearer <accessToken>`):
 - `GET /resumes/:id/export/pdf`
 - `GET /resumes/:id/export/docx` (uma coluna, amigavel a ATS)
 - `GET /resumes/:id/share` | `POST /resumes/:id/share` | `DELETE /resumes/:id/share` (link publico)
+- `PUT /resumes/:id/share/password` (`password`, 6 a 72 caracteres) | `DELETE /resumes/:id/share/password` (senha opcional do link)
 
 IA (requer `Authorization: Bearer <accessToken>`; nada e salvo, o frontend aplica o que o usuario aceitar):
 - `GET /ai/providers` (quais provedores tem chave configurada)
@@ -174,5 +175,11 @@ IA (requer `Authorization: Bearer <accessToken>`; nada e salvo, o frontend aplic
 Publico (sem login, pelo token do link):
 - `GET /public/resumes/:token` (conta uma visualizacao; `?view=0` nao conta)
 - `GET /public/resumes/:token/pdf`
+- `POST /public/resumes/:token/unlock` (`password`) -> `{ access, expiresInSeconds }`
+
+Se o link tem senha, as duas rotas `GET` respondem 401 com `code: "PASSWORD_REQUIRED"` ate receberem o header
+`X-Share-Access: <access>`. O acesso vale 2 h e cai na hora se a senha for trocada ou removida. Sao 10 tentativas
+de senha a cada 15 min por link e IP (depois, 429). O limite fica em memoria: com varias instancias da API, use um
+armazenamento compartilhado.
 
 O backup JSON (Exportar > JSON) e gerado no navegador e reimportado em "Novo curriculo > Importar arquivo", sem IA.

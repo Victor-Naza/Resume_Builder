@@ -67,6 +67,11 @@ const migrations: string[] = [
     views      INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL
   );
+  `,
+  // 3: senha opcional do link publico. password_updated_at invalida acessos liberados com a senha anterior.
+  `
+  ALTER TABLE resume_shares ADD COLUMN password_hash TEXT;
+  ALTER TABLE resume_shares ADD COLUMN password_updated_at TEXT;
   `
 ];
 

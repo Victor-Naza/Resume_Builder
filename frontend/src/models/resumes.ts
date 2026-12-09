@@ -1,6 +1,7 @@
 import type {
   PublicResumeDto,
   ResumeShareDto,
+  ShareAccessDto,
   CreateResumeInput,
   CreateVersionInput,
   ResumeContent,
@@ -12,7 +13,8 @@ import type {
 import { buildDefaultResumeContent, defaultTheme } from "@curriculo/shared";
 import axios from "axios";
 import { api } from "./client";
-import { API_URL, USE_API } from "./config";
+import { fileNameFromDisposition } from "./utils/download";
+import { USE_API } from "./config";
 
 interface LocalResumeRecord {
   id: string;
@@ -348,8 +350,10 @@ export const downloadExportRequest = async (
       responseType: "blob"
     });
 
-    const header = response.headers["content-disposition"] as string | undefined;
-    const fileName = header?.match(/filename="?([^\"]+)"?/i)?.[1] ?? `curriculo.${format}`;
+    const fileName = fileNameFromDisposition(
+      response.headers["content-disposition"] as string | undefined,
+      `curriculo.${format}`
+    );
 
     return {
       blob: response.data,
@@ -389,10 +393,51 @@ export const disableShareRequest = async (id: string): Promise<void> => {
   await api.delete(`/resumes/${id}/share`);
 };
 
-export const publicResumeUrl = (token: string): string => `${window.location.origin}/r/${token}`;
-export const publicPdfUrl = (token: string): string => `${API_URL}/public/resumes/${encodeURIComponent(token)}/pdf`;
+export const setSharePasswordRequest = async (id: string, password: string): Promise<ResumeShareDto> => {
+  requireApi("Compartilhar por link");
+  const response = await api.put<{ share: ResumeShareDto }>(`/resumes/${id}/share/password`, { password });
+  return response.data.share;
+};
 
-export const getPublicResumeRequest = async (token: string): Promise<PublicResumeDto> => {
-  const response = await api.get<PublicResumeDto>(`/public/resumes/${encodeURIComponent(token)}`);
+export const removeSharePasswordRequest = async (id: string): Promise<ResumeShareDto> => {
+  requireApi("Compartilhar por link");
+  const response = await api.delete<{ share: ResumeShareDto }>(`/resumes/${id}/share/password`);
+  return response.data.share;
+};
+
+export const publicResumeUrl = (token: string): string => `${window.location.origin}/r/${token}`;
+
+const publicPath = (token: string) => `/public/resumes/${encodeURIComponent(token)}`;
+/** O acesso liberado pela senha vai em header, nunca na URL. */
+const accessHeaders = (access: string | null) => (access ? { "X-Share-Access": access } : undefined);
+
+/** Codigo de erro da API (ex.: PASSWORD_REQUIRED), quando houver. */
+export const apiErrorCode = (error: unknown): string | undefined =>
+  axios.isAxiosError(error) ? (error.response?.data as { code?: string } | undefined)?.code : undefined;
+
+export const apiErrorStatus = (error: unknown): number | undefined =>
+  axios.isAxiosError(error) ? error.response?.status : undefined;
+
+export const getPublicResumeRequest = async (token: string, access: string | null): Promise<PublicResumeDto> => {
+  const response = await api.get<PublicResumeDto>(publicPath(token), { headers: accessHeaders(access) });
   return response.data;
+};
+
+export const unlockPublicResumeRequest = async (token: string, password: string): Promise<ShareAccessDto> => {
+  const response = await api.post<ShareAccessDto>(`${publicPath(token)}/unlock`, { password });
+  return response.data;
+};
+
+export const downloadPublicPdfRequest = async (
+  token: string,
+  access: string | null
+): Promise<{ blob: Blob; fileName: string }> => {
+  const response = await api.get<Blob>(`${publicPath(token)}/pdf`, {
+    headers: accessHeaders(access),
+    responseType: "blob"
+  });
+  return {
+    blob: response.data,
+    fileName: fileNameFromDisposition(response.headers["content-disposition"] as string | undefined, "curriculo.pdf")
+  };
 };

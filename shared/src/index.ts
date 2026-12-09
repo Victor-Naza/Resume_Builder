@@ -115,6 +115,21 @@ export interface ResumeShareDto {
   token: string;
   views: number;
   createdAt: string;
+  passwordProtected: boolean;
+}
+
+/** bcrypt usa no maximo 72 bytes. */
+export const sharePasswordSchema = z.object({
+  password: z.string().min(6, "A senha precisa ter pelo menos 6 caracteres.").max(72, "Senha longa demais (máximo 72).")
+});
+export type SharePasswordInput = z.infer<typeof sharePasswordSchema>;
+
+export const shareUnlockSchema = z.object({ password: z.string().min(1).max(200) });
+
+export interface ShareAccessDto {
+  /** Enviado no header X-Share-Access. */
+  access: string;
+  expiresInSeconds: number;
 }
 
 /** O que o link publico expoe: sem ids nem dados da conta. */
