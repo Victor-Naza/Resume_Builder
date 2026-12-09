@@ -4,6 +4,7 @@ import { normalizeSectionTitle } from "@curriculo/shared";
 /**
  * `ats`: uma coluna e leitura linear, o formato que os sistemas de triagem (ATS) extraem com menos erros.
  */
+/** Ordem da galeria: os mais procurados (e seguros para ATS) primeiro. */
 export const templateOptions: Array<{ id: TemplateId; label: string; description: string; ats: boolean }> = [
   {
     id: "minimal",
@@ -12,9 +13,39 @@ export const templateOptions: Array<{ id: TemplateId; label: string; description
     ats: true
   },
   {
+    id: "classic",
+    label: "Clássico",
+    description: "Nome centralizado em serifa e títulos sublinhados. Seguro para áreas tradicionais.",
+    ats: true
+  },
+  {
     id: "modern",
     label: "Moderno",
     description: "Cabeçalho forte e blocos destacados.",
+    ats: true
+  },
+  {
+    id: "elegant",
+    label: "Elegante",
+    description: "Serifa fina, cargo espaçado e bastante respiro. Bom para liderança.",
+    ats: true
+  },
+  {
+    id: "compact",
+    label: "Compacto",
+    description: "Títulos na lateral e pouco espaço: cabe mais em uma página.",
+    ats: true
+  },
+  {
+    id: "timeline",
+    label: "Linha do tempo",
+    description: "Experiência e formação em uma linha vertical com marcadores.",
+    ats: true
+  },
+  {
+    id: "contemporary",
+    label: "Contemporâneo",
+    description: "Faixa clara com monograma das iniciais, no lugar da foto.",
     ats: true
   },
   {

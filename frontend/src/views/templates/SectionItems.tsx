@@ -31,30 +31,46 @@ export const isSidebarSection = (section: ResumeSection): boolean => {
   return sidebarCustomTitleHints.some((hint) => titleToken.includes(hint));
 };
 
-const renderExperience = (item: SectionItem): JSX.Element => {
+/** Titulo do item com o periodo alinhado a direita (templates classicos). */
+const TitleWithPeriod = ({ title, period }: { title: string; period: string }) => (
+  <div className="flex items-baseline justify-between gap-3">
+    <p className="min-w-0 font-semibold break-words">{title}</p>
+    {period && <p className="shrink-0 whitespace-nowrap text-[0.9em] opacity-75">{period}</p>}
+  </div>
+);
+
+const renderExperience = (item: SectionItem, datesRight: boolean): JSX.Element => {
   const title = joinNonEmpty([itemField(item, "role"), itemField(item, "company")], " - ");
   const period = joinNonEmpty([itemField(item, "startDate"), itemField(item, "endDate")], " - ");
-  const meta = joinNonEmpty([period, itemField(item, "location")], " | ");
+  const meta = datesRight ? itemField(item, "location") : joinNonEmpty([period, itemField(item, "location")], " | ");
   const description = itemField(item, "description");
 
   return (
     <>
-      {title && <p className="font-semibold break-words">{title}</p>}
+      {datesRight && (title || period) ? (
+        <TitleWithPeriod title={title} period={period} />
+      ) : (
+        title && <p className="font-semibold break-words">{title}</p>
+      )}
       {meta && <p className="text-[0.92em] opacity-80 break-words">{meta}</p>}
       {description && <p className="mt-1 whitespace-pre-line break-words">{description}</p>}
     </>
   );
 };
 
-const renderEducation = (item: SectionItem): JSX.Element => {
+const renderEducation = (item: SectionItem, datesRight: boolean): JSX.Element => {
   const degree = itemField(item, "degree");
   const period = joinNonEmpty([itemField(item, "startDate"), itemField(item, "endDate")], " - ");
-  const meta = joinNonEmpty([itemField(item, "institution"), period], " | ");
+  const meta = datesRight ? itemField(item, "institution") : joinNonEmpty([itemField(item, "institution"), period], " | ");
   const description = itemField(item, "description");
 
   return (
     <>
-      {degree && <p className="font-semibold break-words">{degree}</p>}
+      {datesRight && (degree || period) ? (
+        <TitleWithPeriod title={degree} period={period} />
+      ) : (
+        degree && <p className="font-semibold break-words">{degree}</p>
+      )}
       {meta && <p className="text-[0.92em] opacity-80 break-words">{meta}</p>}
       {description && <p className="mt-1 whitespace-pre-line break-words">{description}</p>}
     </>
@@ -115,9 +131,30 @@ const renderCustom = (item: SectionItem): JSX.Element => {
   );
 };
 
-export const SectionItems = ({ section, sidebar = false }: { section: ResumeSection; sidebar?: boolean }) => {
+interface SectionItemsProps {
+  section: ResumeSection;
+  /** Coluna estreita: habilidades em texto corrido, sem etiquetas. */
+  sidebar?: boolean;
+  /** Periodo na mesma linha do titulo, alinhado a direita. */
+  datesRight?: boolean;
+  /** Habilidades como etiquetas (padrao) ou separadas por "·" (visual mais sobrio). */
+  skillStyle?: "chips" | "inline";
+  /** Classe de cada item (ex.: marcador da linha do tempo). */
+  itemClassName?: string;
+  /** Espaco entre itens. */
+  gapClassName?: string;
+}
+
+export const SectionItems = ({
+  section,
+  sidebar = false,
+  datesRight = false,
+  skillStyle = "chips",
+  itemClassName,
+  gapClassName
+}: SectionItemsProps) => {
   return (
-    <div className={sidebar ? "space-y-1.5" : "space-y-2"}>
+    <div className={gapClassName ?? (sidebar ? "space-y-1.5" : "space-y-2")}>
       {section.items.map((item) => {
         if (section.type === "summary") {
           return (
@@ -129,16 +166,16 @@ export const SectionItems = ({ section, sidebar = false }: { section: ResumeSect
 
         if (section.type === "experience") {
           return (
-            <article key={item.id} data-pdf-item>
-              {renderExperience(item)}
+            <article key={item.id} data-pdf-item className={itemClassName}>
+              {renderExperience(item, datesRight)}
             </article>
           );
         }
 
         if (section.type === "education") {
           return (
-            <article key={item.id} data-pdf-item>
-              {renderEducation(item)}
+            <article key={item.id} data-pdf-item className={itemClassName}>
+              {renderEducation(item, datesRight)}
             </article>
           );
         }
@@ -151,6 +188,8 @@ export const SectionItems = ({ section, sidebar = false }: { section: ResumeSect
             <article key={item.id} data-pdf-item>
               {sidebar || skills.length <= 1 ? (
                 <p className="break-words">{raw}</p>
+              ) : skillStyle === "inline" ? (
+                <p className="break-words">{skills.join(" · ")}</p>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
                   {skills.map((skill) => (

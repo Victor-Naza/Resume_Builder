@@ -114,6 +114,22 @@ ou aponte para um Chrome instalado no `backend/.env`:
 PUPPETEER_EXECUTABLE_PATH="C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
 ```
 
+## Templates e sugestoes prontas
+
+Sao 10 templates. Os 7 de uma coluna sao marcados como amigaveis a ATS e a galeria tem um filtro para eles:
+Minimalista, Classico, Moderno, Elegante, Compacto, Linha do tempo e Contemporaneo. Profissional, Executivo
+e Criativo usam duas colunas. Para incluir um template, adicione o id em `templateIds` (`shared/src/index.ts`),
+o componente em `frontend/src/views/templates/`, o `case` em `ResumeTemplate.tsx` e a entrada em
+`templateOptions` (`resume-editor.ts`). O campo `ats` da entrada tambem define o aviso de colunas da checagem ATS.
+
+O editor oferece textos prontos, com busca sem acento e categorias por area:
+
+- Habilidades: qualidades ("Facilidade para trabalhar em equipe") e competencias; um clique adiciona.
+- Resumo e descricao de experiencia: frases e topicos para inserir e depois ajustar.
+
+Os textos ficam em `frontend/src/models/suggestions.ts` e foram escritos para o projeto. Trechos entre
+colchetes, como `[curso]`, sao para completar; a checagem ATS avisa enquanto sobrar algum.
+
 ## IA (importar e melhorar textos)
 
 A IA e opcional. Com uma chave configurada, ficam disponiveis: importar curriculo de arquivo/print/texto

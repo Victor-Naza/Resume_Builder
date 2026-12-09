@@ -1,5 +1,7 @@
 import { normalizeSectionTitle, type ResumeDto, type SectionType, type TemplateId } from "@curriculo/shared";
+import { PLACEHOLDER_PATTERN } from "../suggestions";
 import type { EditorTarget } from "./editor-target";
+import { templateOptions } from "./resume-editor";
 
 /** O que um alerta propoe fazer. Toda verificacao vem com uma acao (abrir, corrigir ou adicionar). */
 export type CheckAction =
@@ -23,7 +25,8 @@ export interface CheckReport {
   issues: CheckIssue[];
 }
 
-const SINGLE_COLUMN: TemplateId[] = ["minimal", "modern"];
+/** Templates de uma coluna (leitura linear), segundo o catalogo da galeria. */
+const SINGLE_COLUMN: TemplateId[] = templateOptions.filter((option) => option.ats).map((option) => option.id);
 /** Abaixo disto o corpo do texto fica menor que ~9,5 pt no PDF. */
 const MIN_BODY_PT = 9.5;
 const LONG_PARAGRAPH = 600;
@@ -102,6 +105,12 @@ export const checkResume = (resume: ResumeDto): CheckReport => {
     const sectionText = normalize(filledItems.flatMap((item) => Object.values(item.fields)).join(" "));
     if (placeholderHints.some((hint) => sectionText.includes(normalize(hint)))) {
       add({ id: `placeholder-${section.id}`, severity: "error", message: `“${name}” ainda tem texto de exemplo.`, action: { kind: "open", target, label: "Revisar" } });
+    }
+
+    // Frases prontas trazem trechos como [curso] ou [número] para completar.
+    const blank = filledItems.flatMap((item) => Object.values(item.fields)).join("\n").match(PLACEHOLDER_PATTERN)?.[0];
+    if (blank) {
+      add({ id: `blank-${section.id}`, severity: "error", message: `“${name}” tem um trecho para completar: ${blank}.`, action: { kind: "open", target, label: "Completar" } });
     }
 
     if (section.type === "experience" || section.type === "education") {

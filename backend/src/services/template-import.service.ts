@@ -28,7 +28,7 @@ export type LlmProvider = (typeof llmProviders)[number];
 
 const promptOutputShape = `{
   "title": "string",
-  "templateId": "minimal|modern|professional|executive|creative",
+  "templateId": "${templateIds.join("|")}",
   "theme": {
     "primaryColor": "#RRGGBB",
     "secondaryColor": "#RRGGBB",

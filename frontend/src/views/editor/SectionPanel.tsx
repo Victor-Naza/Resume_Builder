@@ -1,10 +1,19 @@
 import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, PlusIcon, TrashIcon, XMarkIcon } from "@heroicons/react/20/solid";
 import type { ResumeSection, RewriteKind, SectionItem } from "@curriculo/shared";
 import clsx from "clsx";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import {
+  experienceGroups,
+  normalizeSuggestion,
+  qualityGroup,
+  skillGroups,
+  summaryGroups,
+  type SuggestionGroup
+} from "../../models/suggestions";
 import { createEmptyItem, getSectionFieldConfigs } from "../../models/utils/resume-editor";
 import { AiRewrite } from "./AiRewrite";
 import { fieldLabelClass, iconButtonClass, inputClass, PanelShell } from "./PanelShell";
+import { SuggestionPicker } from "./SuggestionPicker";
 
 interface SectionPanelProps {
   section: ResumeSection;
@@ -31,6 +40,44 @@ const rewriteTarget = (type: ResumeSection["type"], key: string): RewriteKind | 
   }
   return type === "education" && key === "description" ? "generic" : null;
 };
+
+const skillPickerGroups = [qualityGroup, ...skillGroups];
+
+/** Campos de texto que recebem frases prontas, e como a frase entra no texto. */
+const textSuggestions = (
+  type: ResumeSection["type"],
+  key: string
+): { groups: SuggestionGroup[]; mode: "sentence" | "line"; hint: string } | null => {
+  if (type === "summary" && key === "text") {
+    return { groups: summaryGroups, mode: "sentence", hint: "A frase entra no fim do texto. Ajuste para o seu jeito de falar." };
+  }
+  if (type === "experience" && key === "description") {
+    return { groups: experienceGroups, mode: "line", hint: "Cada tópico entra em uma linha nova. Troque o que estiver entre colchetes por dados reais." };
+  }
+  return null;
+};
+
+const BULLET_PATTERN = /^\s*([•\-*–])\s+/;
+
+/** Junta a frase ao texto: no fim do paragrafo ou em linha nova, repetindo o marcador de topico ja usado. */
+const appendSuggestion = (current: string, phrase: string, mode: "sentence" | "line"): string => {
+  const base = current.trimEnd();
+  if (!base) {
+    return mode === "line" ? `• ${phrase}` : phrase;
+  }
+  if (mode === "sentence") {
+    return `${base} ${phrase}`;
+  }
+  const lastLine = base.split("\n").at(-1) ?? "";
+  const marker = BULLET_PATTERN.exec(lastLine)?.[1];
+  return `${base}\n${marker ? `${marker} ` : ""}${phrase}`;
+};
+
+const splitSkillNames = (value: string): string[] =>
+  value
+    .split(/[,;\n]/g)
+    .map((skill) => normalizeSuggestion(skill))
+    .filter(Boolean);
 
 const itemSummary = (item: SectionItem): string => {
   const text = Object.values(item.fields)
@@ -144,6 +191,25 @@ export const SectionPanel = ({ section, index, total, onChange, onMove, onRemove
       kind
     );
 
+  const usedSkills = useMemo(
+    () =>
+      section.type === "skills"
+        ? new Set(section.items.flatMap((item) => splitSkillNames(item.fields.name ?? "")))
+        : new Set<string>(),
+    [section.items, section.type]
+  );
+
+  /** Usa o primeiro item de habilidade vazio; se nao houver, cria um. */
+  const addSkill = (skill: string) => {
+    const empty = section.items.find((item) => !(item.fields.name ?? "").trim());
+    if (empty) {
+      updateItem(empty.id, { ...empty.fields, name: skill }, "discrete");
+      return;
+    }
+    const item = createEmptyItem("skills");
+    onChange({ ...section, items: [...section.items, { ...item, fields: { ...item.fields, name: skill } }] }, "discrete");
+  };
+
   const addItem = () => {
     const item = createEmptyItem(section.type);
     onChange({ ...section, items: [...section.items, item] }, "discrete");
@@ -233,6 +299,8 @@ export const SectionPanel = ({ section, index, total, onChange, onMove, onRemove
                         const Input = field.multiline ? "textarea" : "input";
 
                         const rewriteKind = rewriteTarget(section.type, field.key);
+                        const suggestions = textSuggestions(section.type, field.key);
+                        const value = item.fields[field.key] ?? "";
 
                         return (
                           <div key={field.key} className={clsx(field.multiline && "sm:col-span-2")}>
@@ -252,6 +320,18 @@ export const SectionPanel = ({ section, index, total, onChange, onMove, onRemove
                                 context={[item.fields.role, item.fields.company, item.fields.name, item.fields.degree].filter(Boolean).join(" - ")}
                                 resumeId={resumeId}
                                 onAccept={(text) => updateItem(item.id, { ...item.fields, [field.key]: text }, "discrete")}
+                              />
+                            ) : null}
+                            {suggestions ? (
+                              <SuggestionPicker
+                                groups={suggestions.groups}
+                                variant="list"
+                                label="Frases prontas"
+                                hint={suggestions.hint}
+                                isUsed={(phrase) => normalizeSuggestion(value).includes(normalizeSuggestion(phrase))}
+                                onPick={(phrase) =>
+                                  updateItem(item.id, { ...item.fields, [field.key]: appendSuggestion(value, phrase, suggestions.mode) }, "discrete")
+                                }
                               />
                             ) : null}
                           </div>
@@ -274,6 +354,16 @@ export const SectionPanel = ({ section, index, total, onChange, onMove, onRemove
         <PlusIcon className="h-4 w-4" />
         Adicionar item
       </button>
+
+      {section.type === "skills" ? (
+        <SuggestionPicker
+          groups={skillPickerGroups}
+          label="Sugestões de habilidades e qualidades"
+          hint="Clique para adicionar. Escolha só o que você consegue comprovar com exemplos."
+          isUsed={(skill) => usedSkills.has(normalizeSuggestion(skill))}
+          onPick={addSkill}
+        />
+      ) : null}
 
       <fieldset className="mt-8 space-y-3 rounded-xl bg-ink/[0.03] p-4">
         <legend className="sr-only">Layout no PDF</legend>

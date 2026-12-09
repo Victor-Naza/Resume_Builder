@@ -1,6 +1,17 @@
 import { z } from "zod";
 
-export const templateIds = ["minimal", "modern", "professional", "executive", "creative"] as const;
+export const templateIds = [
+  "minimal",
+  "modern",
+  "professional",
+  "executive",
+  "creative",
+  "classic",
+  "elegant",
+  "compact",
+  "timeline",
+  "contemporary"
+] as const;
 export type TemplateId = (typeof templateIds)[number];
 
 export const sectionTypes = [
