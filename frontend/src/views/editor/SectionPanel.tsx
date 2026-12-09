@@ -1,8 +1,9 @@
 import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, PlusIcon, TrashIcon, XMarkIcon } from "@heroicons/react/20/solid";
-import type { ResumeSection, SectionItem } from "@curriculo/shared";
+import type { ResumeSection, RewriteKind, SectionItem } from "@curriculo/shared";
 import clsx from "clsx";
 import { useState } from "react";
 import { createEmptyItem, getSectionFieldConfigs } from "../../models/utils/resume-editor";
+import { AiRewrite } from "./AiRewrite";
 import { fieldLabelClass, iconButtonClass, inputClass, PanelShell } from "./PanelShell";
 
 interface SectionPanelProps {
@@ -13,7 +14,23 @@ interface SectionPanelProps {
   onChange: (next: ResumeSection, kind?: "typing" | "discrete") => void;
   onMove: (delta: -1 | 1) => void;
   onRemove: () => void;
+  /** Para a IA ler a vaga salva deste curriculo. */
+  resumeId: string;
 }
+
+/** Campos de texto longo onde a IA pode sugerir reescritas. */
+const rewriteTarget = (type: ResumeSection["type"], key: string): RewriteKind | null => {
+  if (type === "summary" && key === "text") {
+    return "summary";
+  }
+  if (type === "experience" && key === "description") {
+    return "experience";
+  }
+  if (type === "projects" && key === "description") {
+    return "project";
+  }
+  return type === "education" && key === "description" ? "generic" : null;
+};
 
 const itemSummary = (item: SectionItem): string => {
   const text = Object.values(item.fields)
@@ -103,7 +120,7 @@ const CustomFields = ({
   );
 };
 
-export const SectionPanel = ({ section, index, total, onChange, onMove, onRemove }: SectionPanelProps) => {
+export const SectionPanel = ({ section, index, total, onChange, onMove, onRemove, resumeId }: SectionPanelProps) => {
   const fieldConfigs = getSectionFieldConfigs(section.type);
   // Itens abertos; com poucos itens, todos comecam abertos.
   const [openIds, setOpenIds] = useState<Set<string>>(
@@ -215,16 +232,29 @@ export const SectionPanel = ({ section, index, total, onChange, onMove, onRemove
                       {fieldConfigs.map((field) => {
                         const Input = field.multiline ? "textarea" : "input";
 
+                        const rewriteKind = rewriteTarget(section.type, field.key);
+
                         return (
-                          <label key={field.key} className={clsx(fieldLabelClass, field.multiline && "sm:col-span-2")}>
-                            {field.label}
-                            <Input
-                              value={item.fields[field.key] ?? ""}
-                              rows={field.multiline ? 4 : undefined}
-                              onChange={(event) => updateItem(item.id, { ...item.fields, [field.key]: event.target.value })}
-                              className={inputClass}
-                            />
-                          </label>
+                          <div key={field.key} className={clsx(field.multiline && "sm:col-span-2")}>
+                            <label className={fieldLabelClass}>
+                              {field.label}
+                              <Input
+                                value={item.fields[field.key] ?? ""}
+                                rows={field.multiline ? 4 : undefined}
+                                onChange={(event) => updateItem(item.id, { ...item.fields, [field.key]: event.target.value })}
+                                className={inputClass}
+                              />
+                            </label>
+                            {rewriteKind ? (
+                              <AiRewrite
+                                text={item.fields[field.key] ?? ""}
+                                kind={rewriteKind}
+                                context={[item.fields.role, item.fields.company, item.fields.name, item.fields.degree].filter(Boolean).join(" - ")}
+                                resumeId={resumeId}
+                                onAccept={(text) => updateItem(item.id, { ...item.fields, [field.key]: text }, "discrete")}
+                              />
+                            ) : null}
+                          </div>
                         );
                       })}
                     </div>

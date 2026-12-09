@@ -1,14 +1,19 @@
 import type { RequestHandler } from "express";
 import { HttpError } from "../lib/errors.js";
+import { exportDocx } from "../services/docx.service.js";
 import { buildExportBaseName, exportPdf } from "../services/export.service.js";
 import {
   createResume,
   createVersion,
   deleteResume,
+  disableShare,
+  enableShare,
+  getPublicResume,
+  getPublicResumeForExport,
+  getShare,
   duplicateResume,
   getResume,
   getResumeForExport,
-  importTemplateIntoResume,
   listResumes,
   listVersions,
   restoreVersion,
@@ -134,27 +139,64 @@ export const exportPdfController: RequestHandler = async (req, res, next) => {
   }
 };
 
-export const importTemplateController: RequestHandler = async (req, res, next) => {
+const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+const sendFile = (res: Parameters<RequestHandler>[1], body: Buffer, mime: string, fileName: string) => {
+  res.setHeader("Content-Type", mime);
+  res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+  res.send(body);
+};
+
+export const exportDocxController: RequestHandler = async (req, res, next) => {
   try {
-    if (!req.file) {
-      throw new HttpError(400, "Arquivo do modelo e obrigatorio");
-    }
+    const resume = await getResumeForExport(req.auth!.userId, readResumeId(req.params.id));
+    sendFile(res, exportDocx(resume), DOCX_MIME, `${buildExportBaseName(resume)}.docx`);
+  } catch (error) {
+    next(error);
+  }
+};
 
-    const llmProvider = typeof req.body?.llmProvider === "string" ? req.body.llmProvider : undefined;
-    const llmModel = typeof req.body?.llmModel === "string" ? req.body.llmModel : undefined;
+export const getShareController: RequestHandler = async (req, res, next) => {
+  try {
+    res.json({ share: await getShare(req.auth!.userId, readResumeId(req.params.id)) });
+  } catch (error) {
+    next(error);
+  }
+};
 
-    const updated = await importTemplateIntoResume(req.auth!.userId, readResumeId(req.params.id), {
-      file: {
-        fileName: req.file.originalname,
-        mimeType: req.file.mimetype,
-        size: req.file.size,
-        buffer: req.file.buffer
-      },
-      llmProvider,
-      llmModel
-    });
+export const enableShareController: RequestHandler = async (req, res, next) => {
+  try {
+    res.status(201).json({ share: await enableShare(req.auth!.userId, readResumeId(req.params.id)) });
+  } catch (error) {
+    next(error);
+  }
+};
 
-    res.json(updated);
+export const disableShareController: RequestHandler = async (req, res, next) => {
+  try {
+    await disableShare(req.auth!.userId, readResumeId(req.params.id));
+    res.status(204).send();
+  } catch (error) {
+    next(error);
+  }
+};
+
+/* Rotas publicas (sem login): so leem pelo token do link. */
+
+export const publicResumeController: RequestHandler = async (req, res, next) => {
+  try {
+    // ?view=0 nao conta visita (ex.: recarregar a pagina depois de baixar o PDF).
+    const countView = req.query.view !== "0";
+    res.json(await getPublicResume(normalizeParam(req.params.token), { countView }));
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const publicPdfController: RequestHandler = async (req, res, next) => {
+  try {
+    const resume = await getPublicResumeForExport(normalizeParam(req.params.token));
+    sendFile(res, await exportPdf(resume), "application/pdf", `${buildExportBaseName(resume)}.pdf`);
   } catch (error) {
     next(error);
   }

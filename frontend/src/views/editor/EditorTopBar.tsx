@@ -1,5 +1,10 @@
+import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import {
   ArrowDownTrayIcon,
+  ChevronDownIcon,
+  DocumentTextIcon,
+  CodeBracketIcon,
+  ShareIcon,
   ArrowLeftIcon,
   ArrowUturnLeftIcon,
   ArrowUturnRightIcon,
@@ -22,7 +27,8 @@ interface EditorTopBarProps {
   onUndo: () => void;
   onRedo: () => void;
   exporting: boolean;
-  onExport: () => void;
+  onExport: (format: "pdf" | "docx" | "json") => void;
+  onShare: () => void;
 }
 
 const SaveIndicator = ({
@@ -73,7 +79,8 @@ export const EditorTopBar = ({
   onUndo,
   onRedo,
   exporting,
-  onExport
+  onExport,
+  onShare
 }: EditorTopBarProps) => (
   <header className="flex h-14 shrink-0 items-center gap-2 border-b border-black/10 bg-white px-3 sm:px-4">
     <Link to="/app" aria-label="Voltar para meus currículos" title="Meus currículos" className={iconButtonClass}>
@@ -99,13 +106,56 @@ export const EditorTopBar = ({
 
       <button
         type="button"
-        onClick={onExport}
-        disabled={exporting}
-        className="ml-2 flex items-center gap-1.5 rounded-lg bg-teal px-3 py-2 text-sm font-semibold text-white transition hover:bg-teal/90 disabled:opacity-60"
+        onClick={onShare}
+        className="ml-2 flex items-center gap-1.5 rounded-lg border border-black/15 px-3 py-2 text-sm font-semibold text-ink transition hover:bg-black/5"
       >
-        <ArrowDownTrayIcon className="h-4 w-4" />
-        <span className="hidden sm:inline">{exporting ? "Gerando PDF…" : "Exportar PDF"}</span>
+        <ShareIcon className="h-4 w-4" aria-hidden />
+        <span className="hidden md:inline">Compartilhar</span>
       </button>
+
+      <div className="flex">
+        <button
+          type="button"
+          onClick={() => onExport("pdf")}
+          disabled={exporting}
+          className="flex items-center gap-1.5 rounded-l-lg bg-teal px-3 py-2 text-sm font-semibold text-white transition hover:bg-teal/90 disabled:opacity-60"
+        >
+          <ArrowDownTrayIcon className="h-4 w-4" />
+          <span className="hidden sm:inline">{exporting ? "Gerando…" : "Exportar PDF"}</span>
+        </button>
+        <Menu>
+          <MenuButton
+            aria-label="Outros formatos"
+            disabled={exporting}
+            className="rounded-r-lg border-l border-white/30 bg-teal px-1.5 py-2 text-white transition hover:bg-teal/90 disabled:opacity-60"
+          >
+            <ChevronDownIcon className="h-4 w-4" />
+          </MenuButton>
+          <MenuItems
+            anchor="bottom end"
+            className="z-50 mt-1 w-60 rounded-xl border border-black/10 bg-white p-1 text-sm shadow-xl focus:outline-none"
+          >
+            <MenuItem>
+              <button type="button" onClick={() => onExport("docx")} className="flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left data-[focus]:bg-teal/10">
+                <DocumentTextIcon className="mt-0.5 h-4 w-4 shrink-0 text-ink/60" aria-hidden />
+                <span>
+                  <span className="block font-semibold text-ink">Word (.docx)</span>
+                  <span className="block text-xs text-ink/55">Uma coluna, editável e amigável a ATS</span>
+                </span>
+              </button>
+            </MenuItem>
+            <MenuItem>
+              <button type="button" onClick={() => onExport("json")} className="flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left data-[focus]:bg-teal/10">
+                <CodeBracketIcon className="mt-0.5 h-4 w-4 shrink-0 text-ink/60" aria-hidden />
+                <span>
+                  <span className="block font-semibold text-ink">JSON (backup)</span>
+                  <span className="block text-xs text-ink/55">Para guardar ou importar em outra conta</span>
+                </span>
+              </button>
+            </MenuItem>
+          </MenuItems>
+        </Menu>
+      </div>
     </div>
   </header>
 );

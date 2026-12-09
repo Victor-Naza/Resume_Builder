@@ -201,3 +201,71 @@ export const findVersionByIdAndResume = async (
 
   return row ? toResumeVersionRecord(row) : null;
 };
+
+/* ---------------------------------- Link publico ---------------------------------- */
+
+export interface ResumeShareRecord {
+  resumeId: string;
+  token: string;
+  views: number;
+  createdAt: Date;
+}
+
+interface ResumeShareRow {
+  resume_id: string;
+  token: string;
+  views: number;
+  created_at: string;
+}
+
+const toShareRecord = (row: ResumeShareRow): ResumeShareRecord => ({
+  resumeId: row.resume_id,
+  token: row.token,
+  views: Number(row.views),
+  createdAt: new Date(row.created_at)
+});
+
+export const findShareByResume = async (resumeId: string): Promise<ResumeShareRecord | null> => {
+  const row = queryOne<ResumeShareRow>(
+    "SELECT resume_id, token, views, created_at FROM resume_shares WHERE resume_id = ?",
+    resumeId
+  );
+  return row ? toShareRecord(row) : null;
+};
+
+export const createShareRecord = async (resumeId: string): Promise<ResumeShareRecord> => {
+  const row: ResumeShareRow = {
+    resume_id: resumeId,
+    // 128 bits aleatorios: o link e a unica "senha" do curriculo publico.
+    token: crypto.randomBytes(16).toString("base64url"),
+    views: 0,
+    created_at: nowIso()
+  };
+
+  execute(
+    "INSERT INTO resume_shares (resume_id, token, views, created_at) VALUES (?, ?, ?, ?)",
+    row.resume_id,
+    row.token,
+    row.views,
+    row.created_at
+  );
+  return toShareRecord(row);
+};
+
+export const deleteShareRecord = async (resumeId: string): Promise<void> => {
+  execute("DELETE FROM resume_shares WHERE resume_id = ?", resumeId);
+};
+
+export const findResumeByShareToken = async (token: string): Promise<ResumeRecord | null> => {
+  const row = queryOne<ResumeRow>(
+    `SELECT ${resumeColumns.split(", ").map((column) => `r.${column}`).join(", ")}
+       FROM resume_shares s JOIN resumes r ON r.id = s.resume_id
+      WHERE s.token = ?`,
+    token
+  );
+  return row ? toResumeRecord(row) : null;
+};
+
+export const incrementShareViews = async (token: string): Promise<void> => {
+  execute("UPDATE resume_shares SET views = views + 1 WHERE token = ?", token);
+};

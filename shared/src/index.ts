@@ -110,6 +110,64 @@ export interface ResumeVersionDto {
   createdAt: string;
 }
 
+/** Link publico de um curriculo (so o dono ve). */
+export interface ResumeShareDto {
+  token: string;
+  views: number;
+  createdAt: string;
+}
+
+/** O que o link publico expoe: sem ids nem dados da conta. */
+export interface PublicResumeDto {
+  title: string;
+  templateId: TemplateId;
+  content: ResumeContent;
+  theme: ResumeTheme;
+  updatedAt: string;
+}
+
+/* ------------------------------------------- IA ------------------------------------------- */
+
+export const llmProviderIds = ["gemini", "chatgpt"] as const;
+export type LlmProviderId = (typeof llmProviderIds)[number];
+
+export interface AiProviderDto {
+  id: LlmProviderId;
+  model: string;
+  configured: boolean;
+}
+
+/** Resultado da importacao por IA: so uma proposta; nada e salvo ate o usuario aplicar. */
+export interface AiImportResultDto {
+  title: string;
+  templateId: TemplateId;
+  content: ResumeContent;
+  theme: ResumeTheme;
+}
+
+export const rewriteKinds = ["summary", "experience", "project", "generic"] as const;
+export type RewriteKind = (typeof rewriteKinds)[number];
+export const rewriteGoals = ["improve", "shorten", "tailor"] as const;
+export type RewriteGoal = (typeof rewriteGoals)[number];
+
+export const aiRewriteSchema = z.object({
+  text: z.string().trim().min(1).max(4000),
+  kind: z.enum(rewriteKinds),
+  goal: z.enum(rewriteGoals),
+  /** Contexto do item (ex.: cargo e empresa) para a IA entender o texto. */
+  context: z.string().max(300).optional(),
+  jobDescription: z.string().max(8000).optional(),
+  llmProvider: z.enum(llmProviderIds).optional(),
+  llmModel: z.string().max(80).optional()
+});
+export type AiRewriteInput = z.infer<typeof aiRewriteSchema>;
+
+export interface AiRewriteResultDto {
+  text: string;
+  /** Alertas da verificacao automatica (ex.: numeros que nao estavam no original). */
+  warnings: string[];
+}
+
 export interface TokensDto {
   accessToken: string;
   refreshToken: string;
@@ -348,3 +406,95 @@ export const normalizeSectionTitle = (type: SectionType): string => {
 
 
 
+
+/* -------------------------------------------------------------------------------------------------
+ * Texto linear do curriculo: a ordem de leitura logica (cabecalho e secoes na ordem do editor).
+ * Usado na checagem ATS, na comparacao com a vaga e na exportacao DOCX.
+ * ---------------------------------------------------------------------------------------------- */
+
+export interface ResumeTextItem {
+  heading: string;
+  meta: string;
+  body: string;
+}
+
+export interface ResumeTextSection {
+  id: string;
+  type: SectionType;
+  title: string;
+  items: ResumeTextItem[];
+}
+
+const fieldOf = (item: SectionItem, key: string): string => item.fields[key]?.trim() ?? "";
+const joinFilled = (values: string[], separator: string): string => values.filter(Boolean).join(separator);
+
+export const sectionItemToText = (type: SectionType, item: SectionItem): ResumeTextItem => {
+  const period = joinFilled([fieldOf(item, "startDate"), fieldOf(item, "endDate")], " - ");
+
+  switch (type) {
+    case "summary":
+      return { heading: "", meta: "", body: fieldOf(item, "text") };
+    case "experience":
+      return {
+        heading: joinFilled([fieldOf(item, "role"), fieldOf(item, "company")], " - "),
+        meta: joinFilled([period, fieldOf(item, "location")], " | "),
+        body: fieldOf(item, "description")
+      };
+    case "education":
+      return {
+        heading: fieldOf(item, "degree"),
+        meta: joinFilled([fieldOf(item, "institution"), period], " | "),
+        body: fieldOf(item, "description")
+      };
+    case "skills":
+      return { heading: "", meta: "", body: fieldOf(item, "name") };
+    case "projects":
+      return { heading: fieldOf(item, "name"), meta: fieldOf(item, "link"), body: fieldOf(item, "description") };
+    case "certifications":
+      return { heading: fieldOf(item, "name"), meta: joinFilled([fieldOf(item, "issuer"), fieldOf(item, "year")], " - "), body: "" };
+    case "languages":
+      return { heading: "", meta: "", body: joinFilled([fieldOf(item, "language"), fieldOf(item, "level")], ": ") };
+    default:
+      return {
+        heading: "",
+        meta: "",
+        body: Object.entries(item.fields)
+          .filter(([, value]) => value.trim())
+          .map(([key, value]) => `${key}: ${value.trim()}`)
+          .join("\n")
+      };
+  }
+};
+
+export const resumeToSections = (content: ResumeContent): ResumeTextSection[] =>
+  content.sections.map((section) => ({
+    id: section.id,
+    type: section.type,
+    title: section.title.trim(),
+    items: section.items
+      .map((item) => sectionItemToText(section.type, item))
+      .filter((item) => item.heading || item.meta || item.body)
+  }));
+
+export const headerContactLine = (header: HeaderContent): string =>
+  joinFilled([header.email, header.phone, header.location, header.website, header.linkedIn, header.github].map((value) => value.trim()), " | ");
+
+export const resumeToPlainText = (content: ResumeContent): string => {
+  const lines: string[] = [content.header.fullName.trim(), content.header.role.trim(), headerContactLine(content.header)].filter(Boolean);
+
+  for (const section of resumeToSections(content)) {
+    if (!section.items.length) {
+      continue;
+    }
+
+    lines.push("", section.title.toUpperCase());
+    for (const item of section.items) {
+      lines.push(...[item.heading, item.meta, item.body].filter(Boolean));
+    }
+  }
+
+  return lines
+    .filter((line, index, all) => line || all[index - 1])
+    .join("\n")
+    .trim();
+};

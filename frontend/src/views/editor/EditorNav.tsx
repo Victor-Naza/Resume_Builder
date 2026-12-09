@@ -4,10 +4,12 @@ import { CSS } from "@dnd-kit/utilities";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import {
   ArrowUpTrayIcon,
+  BriefcaseIcon,
   ClockIcon,
   PaintBrushIcon,
   PlusIcon,
   RectangleGroupIcon,
+  ShieldCheckIcon,
   UserCircleIcon
 } from "@heroicons/react/20/solid";
 import { Bars2Icon } from "@heroicons/react/16/solid";
@@ -27,7 +29,14 @@ interface EditorNavProps {
   onReorderSections: (sections: ResumeSection[]) => void;
   /** "sidebar": coluna lateral (desktop). "bar": faixa horizontal rolavel (telas menores). */
   variant: "sidebar" | "bar";
+  /** Problemas e avisos da checagem ATS (badge no item). */
+  checkCount?: number;
 }
+
+const checkItems: Array<{ target: EditorTarget; label: string; icon: Icon }> = [
+  { target: { kind: "ats" }, label: "Checagem ATS", icon: ShieldCheckIcon },
+  { target: { kind: "match" }, label: "Comparar com vaga", icon: BriefcaseIcon }
+];
 
 const designItems: Array<{ target: EditorTarget; label: string; icon: Icon }> = [
   { target: { kind: "template" }, label: "Template", icon: RectangleGroupIcon },
@@ -35,7 +44,7 @@ const designItems: Array<{ target: EditorTarget; label: string; icon: Icon }> = 
 ];
 
 const toolItems: Array<{ target: EditorTarget; label: string; icon: Icon }> = [
-  { target: { kind: "import" }, label: "Importar com IA", icon: ArrowUpTrayIcon },
+  { target: { kind: "import" }, label: "Importar", icon: ArrowUpTrayIcon },
   { target: { kind: "versions" }, label: "Versões", icon: ClockIcon }
 ];
 
@@ -117,7 +126,7 @@ const AddSectionMenu = ({ onAdd, compact }: { onAdd: (type: SectionType) => void
   </Menu>
 );
 
-export const EditorNav = ({ sections, selected, onSelect, onAddSection, onReorderSections, variant }: EditorNavProps) => {
+export const EditorNav = ({ sections, selected, onSelect, onAddSection, onReorderSections, variant, checkCount }: EditorNavProps) => {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
@@ -159,7 +168,7 @@ export const EditorNav = ({ sections, selected, onSelect, onAddSection, onReorde
         {chip(headerTarget, "Cabeçalho")}
         {sections.map((section) => chip({ kind: "section", id: section.id }, section.title || "Sem título"))}
         <AddSectionMenu onAdd={onAddSection} compact />
-        {[...designItems, ...toolItems].map((item) => chip(item.target, item.label))}
+        {[...designItems, ...checkItems, ...toolItems].map((item) => chip(item.target, item.label))}
       </nav>
     );
   }
@@ -200,6 +209,22 @@ export const EditorNav = ({ sections, selected, onSelect, onAddSection, onReorde
         <button key={label} type="button" onClick={() => onSelect(target)} className={itemClass(isSameTarget(selected, target))}>
           <ItemIcon className="h-4 w-4 shrink-0 opacity-70" />
           {label}
+        </button>
+      ))}
+
+      <GroupLabel>Verificar</GroupLabel>
+      {checkItems.map(({ target, label, icon: ItemIcon }) => (
+        <button key={label} type="button" onClick={() => onSelect(target)} className={itemClass(isSameTarget(selected, target))}>
+          <ItemIcon className="h-4 w-4 shrink-0 opacity-70" />
+          <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+          {target.kind === "ats" && checkCount ? (
+            <span
+              aria-label={`${checkCount} pontos a revisar`}
+              className="rounded-full bg-amber-100 px-1.5 text-[11px] font-semibold text-amber-800"
+            >
+              {checkCount}
+            </span>
+          ) : null}
         </button>
       ))}
 

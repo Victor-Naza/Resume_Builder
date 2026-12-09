@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import {
-  buildDefaultResumeContent,
   defaultTheme,
   fontOptions,
   spacingOptions,
@@ -853,15 +852,27 @@ const buildUserInstructionText =
   "Copie fielmente a estrutura visual e textual do modelo de curriculo enviado para o formato JSON exigido. " +
   "O objetivo e permitir edicao completa no editor deste sistema sem perder o padrao do modelo.";
 
+/** Pedido generico ao modelo: prompt de sistema, instrucao e (opcional) um arquivo. Resposta em JSON. */
+export interface ModelRequest {
+  system: string;
+  instruction: string;
+  file?: TemplateImportFile;
+  temperature?: number;
+  maxOutputTokens?: number;
+}
+
 const requestModelTextFromGemini = async (
   selection: ResolvedLlmSelection,
-  file: TemplateImportFile,
+  request: ModelRequest,
   signal: AbortSignal
 ): Promise<string> => {
-  const parts: Array<Record<string, unknown>> = [{ text: buildUserInstructionText }];
-  const mimeType = file.mimeType || "application/octet-stream";
+  const parts: Array<Record<string, unknown>> = [{ text: request.instruction }];
+  const file = request.file;
+  const mimeType = file?.mimeType || "application/octet-stream";
 
-  if (mimeType.toLowerCase().startsWith("image/")) {
+  if (!file) {
+    // So texto.
+  } else if (mimeType.toLowerCase().startsWith("image/")) {
     parts.push({
       inlineData: {
         mimeType,
@@ -884,12 +895,12 @@ const requestModelTextFromGemini = async (
   const payload = {
     systemInstruction: {
       role: "system",
-      parts: [{ text: systemPrompt }]
+      parts: [{ text: request.system }]
     },
     contents: [{ role: "user", parts }],
     generationConfig: {
-      temperature: 0.1,
-      maxOutputTokens: 4096,
+      temperature: request.temperature ?? 0.1,
+      maxOutputTokens: request.maxOutputTokens ?? 4096,
       responseMimeType: "application/json",
       thinkingConfig: {
         thinkingBudget: 0
@@ -919,19 +930,22 @@ const requestModelTextFromGemini = async (
 
 const requestModelTextFromOpenAI = async (
   selection: ResolvedLlmSelection,
-  file: TemplateImportFile,
+  request: ModelRequest,
   signal: AbortSignal
 ): Promise<string> => {
   const content: Array<Record<string, unknown>> = [
     {
       type: "input_text",
-      text: buildUserInstructionText
+      text: request.instruction
     }
   ];
 
-  const mimeType = file.mimeType || "application/octet-stream";
+  const file = request.file;
+  const mimeType = file?.mimeType || "application/octet-stream";
 
-  if (mimeType.toLowerCase().startsWith("image/")) {
+  if (!file) {
+    // So texto.
+  } else if (mimeType.toLowerCase().startsWith("image/")) {
     content.push({
       type: "input_image",
       image_url: toDataUrl(file.buffer, mimeType),
@@ -952,12 +966,12 @@ const requestModelTextFromOpenAI = async (
 
   const payload = {
     model: selection.model,
-    temperature: 0.1,
-    max_output_tokens: 4096,
+    temperature: request.temperature ?? 0.1,
+    max_output_tokens: request.maxOutputTokens ?? 4096,
     input: [
       {
         role: "system",
-        content: [{ type: "input_text", text: systemPrompt }]
+        content: [{ type: "input_text", text: request.system }]
       },
       {
         role: "user",
@@ -983,6 +997,42 @@ const requestModelTextFromOpenAI = async (
 
   return readOpenAIOutputText(parsedProviderResponse);
 };
+
+/** Provedores com chave configurada no servidor (o frontend so oferece esses). */
+export const getConfiguredProviders = (): Array<{ id: LlmProvider; model: string; configured: boolean }> => [
+  { id: "gemini", model: env.GEMINI_MODEL, configured: Boolean(env.GEMINI_API_KEY) },
+  { id: "chatgpt", model: env.OPENAI_MODEL, configured: Boolean(env.OPENAI_API_KEY) }
+];
+
+/** Chama o provedor escolhido com timeout e erros padronizados. Devolve o texto bruto do modelo. */
+export const callModel = async (
+  selectionInput: { llmProvider?: string; llmModel?: string },
+  request: ModelRequest
+): Promise<string> => {
+  const selection = resolveLlmSelection(selectionInput);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    return selection.provider === "gemini"
+      ? await requestModelTextFromGemini(selection, request, controller.signal)
+      : await requestModelTextFromOpenAI(selection, request, controller.signal);
+  } catch (error) {
+    if (error instanceof HttpError) {
+      throw error;
+    }
+
+    if (error instanceof Error && error.name === "AbortError") {
+      throw new HttpError(504, "Tempo limite excedido ao chamar a IA.");
+    }
+
+    throw new HttpError(502, "Nao foi possivel chamar o provedor de IA.");
+  } finally {
+    clearTimeout(timeout);
+  }
+};
+
+export { parseJsonFromModel };
 
 export interface TemplateImportFile {
   fileName: string;
@@ -1017,34 +1067,10 @@ export const analyzeTemplateWithAI = async (input: AnalyzeTemplateInput): Promis
     throw new HttpError(413, "Arquivo excede limite de 8MB.");
   }
 
-  const selection = resolveLlmSelection({
-    llmProvider: input.llmProvider,
-    llmModel: input.llmModel
-  });
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  let modelRawText = "";
-
-  try {
-    if (selection.provider === "gemini") {
-      modelRawText = await requestModelTextFromGemini(selection, input.file, controller.signal);
-    } else {
-      modelRawText = await requestModelTextFromOpenAI(selection, input.file, controller.signal);
-    }
-  } catch (error) {
-    if (error instanceof HttpError) {
-      throw error;
-    }
-
-    if (error instanceof Error && error.name === "AbortError") {
-      throw new HttpError(504, "Tempo limite excedido ao chamar a IA.");
-    }
-
-    throw new HttpError(502, "Nao foi possivel chamar o provedor de IA.");
-  } finally {
-    clearTimeout(timeout);
-  }
+  const modelRawText = await callModel(
+    { llmProvider: input.llmProvider, llmModel: input.llmModel },
+    { system: systemPrompt, instruction: buildUserInstructionText, file: input.file }
+  );
 
   const jsonFromModel = parseJsonFromModel(modelRawText);
   let parsedDraft: z.infer<typeof aiDraftSchema>;
@@ -1060,10 +1086,9 @@ export const analyzeTemplateWithAI = async (input: AnalyzeTemplateInput): Promis
   const rawSections = parsedDraft.sections ?? contentNode.sections ?? [];
   const rawTheme = parsedDraft.theme ?? contentNode.theme ?? {};
 
-  const defaultContent = buildDefaultResumeContent();
   const fallbackContent = clone(input.currentContent);
-  const fallbackSections =
-    fallbackContent.sections.length > 0 ? fallbackContent.sections : defaultContent.sections;
+  // Sem curriculo atual (onboarding), nada de conteudo de exemplo: so o que a IA extraiu.
+  const fallbackSections = fallbackContent.sections;
 
   const normalizedContent: ResumeContent = {
     header: normalizeHeader(rawHeader, fallbackContent.header),

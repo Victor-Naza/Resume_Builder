@@ -1,4 +1,6 @@
 import type {
+  PublicResumeDto,
+  ResumeShareDto,
   CreateResumeInput,
   CreateVersionInput,
   ResumeContent,
@@ -10,7 +12,7 @@ import type {
 import { buildDefaultResumeContent, defaultTheme } from "@curriculo/shared";
 import axios from "axios";
 import { api } from "./client";
-import { USE_API } from "./config";
+import { API_URL, USE_API } from "./config";
 
 interface LocalResumeRecord {
   id: string;
@@ -331,53 +333,11 @@ export const restoreVersionRequest = async (id: string, versionId: string): Prom
   return response.data;
 };
 
-export const importTemplateRequest = async (
-  id: string,
-  file: File,
-  options?: {
-    llmProvider?: "gemini" | "chatgpt";
-    llmModel?: string;
-  }
-): Promise<ResumeDto> => {
-  if (!USE_API) {
-    throw new Error("Importacao com IA requer API ativa. Defina VITE_USE_API=true.");
-  }
-
-  const formData = new FormData();
-  formData.append("file", file);
-
-  if (options?.llmProvider) {
-    formData.append("llmProvider", options.llmProvider);
-  }
-
-  if (options?.llmModel?.trim()) {
-    formData.append("llmModel", options.llmModel.trim());
-  }
-
-  try {
-    const response = await api.post<ResumeDto>(`/resumes/${id}/import-template`, formData);
-    return response.data;
-  } catch (error) {
-    if (isApiUnavailable(error)) {
-      throw new Error("Importacao com IA requer API ativa em http://localhost:3333");
-    }
-
-    if (axios.isAxiosError(error)) {
-      const message =
-        typeof error.response?.data?.message === "string" ? error.response.data.message : null;
-
-      if (message) {
-        throw new Error(message);
-      }
-    }
-
-    throw error;
-  }
-};
+export type ExportFormat = "pdf" | "docx";
 
 export const downloadExportRequest = async (
   id: string,
-  format: "pdf"
+  format: ExportFormat
 ): Promise<{ blob: Blob; fileName: string }> => {
   if (!USE_API) {
     throw new Error("Exportacao requer API ativa. Defina VITE_USE_API=true para habilitar.");
@@ -402,4 +362,37 @@ export const downloadExportRequest = async (
 
     throw error;
   }
+};
+
+/* ---------------------------------- Link publico ---------------------------------- */
+
+const requireApi = (feature: string) => {
+  if (!USE_API) {
+    throw new Error(`${feature} requer API ativa. Defina VITE_USE_API=true.`);
+  }
+};
+
+export const getShareRequest = async (id: string): Promise<ResumeShareDto | null> => {
+  requireApi("Compartilhar por link");
+  const response = await api.get<{ share: ResumeShareDto | null }>(`/resumes/${id}/share`);
+  return response.data.share;
+};
+
+export const enableShareRequest = async (id: string): Promise<ResumeShareDto> => {
+  requireApi("Compartilhar por link");
+  const response = await api.post<{ share: ResumeShareDto }>(`/resumes/${id}/share`);
+  return response.data.share;
+};
+
+export const disableShareRequest = async (id: string): Promise<void> => {
+  requireApi("Compartilhar por link");
+  await api.delete(`/resumes/${id}/share`);
+};
+
+export const publicResumeUrl = (token: string): string => `${window.location.origin}/r/${token}`;
+export const publicPdfUrl = (token: string): string => `${API_URL}/public/resumes/${encodeURIComponent(token)}/pdf`;
+
+export const getPublicResumeRequest = async (token: string): Promise<PublicResumeDto> => {
+  const response = await api.get<PublicResumeDto>(`/public/resumes/${encodeURIComponent(token)}`);
+  return response.data;
 };

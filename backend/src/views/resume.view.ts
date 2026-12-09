@@ -1,12 +1,14 @@
 import type {
+  PublicResumeDto,
   ResumeContent,
   ResumeDto,
+  ResumeShareDto,
   ResumeTheme,
   ResumeVersionDto,
   ResumeVersionSnapshot,
   TemplateId
 } from "@curriculo/shared";
-import type { ResumeRecord, ResumeVersionRecord } from "../models/resume.model.js";
+import type { ResumeRecord, ResumeShareRecord, ResumeVersionRecord } from "../models/resume.model.js";
 
 const fromJson = <T>(value: unknown): T => {
   return value as T;
@@ -20,6 +22,20 @@ export const toResumeDto = (resume: ResumeRecord): ResumeDto => ({
   content: fromJson<ResumeContent>(resume.content),
   theme: fromJson<ResumeTheme>(resume.theme),
   createdAt: resume.createdAt.toISOString(),
+  updatedAt: resume.updatedAt.toISOString()
+});
+
+export const toResumeShareDto = (share: ResumeShareRecord): ResumeShareDto => ({
+  token: share.token,
+  views: share.views,
+  createdAt: share.createdAt.toISOString()
+});
+
+export const toPublicResumeDto = (resume: ResumeRecord): PublicResumeDto => ({
+  title: resume.title,
+  templateId: resume.templateId as TemplateId,
+  content: fromJson<ResumeContent>(resume.content),
+  theme: fromJson<ResumeTheme>(resume.theme),
   updatedAt: resume.updatedAt.toISOString()
 });
 

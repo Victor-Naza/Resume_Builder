@@ -7,6 +7,7 @@ import { ForgotPasswordPage } from "./controllers/ForgotPasswordPage";
 import { LoginPage } from "./controllers/LoginPage";
 import { NewResumePage } from "./controllers/NewResumePage";
 import { PrintPage } from "./controllers/PrintPage";
+import { PublicResumePage } from "./controllers/PublicResumePage";
 import { RegisterPage } from "./controllers/RegisterPage";
 import { ResetPasswordPage } from "./controllers/ResetPasswordPage";
 
@@ -18,6 +19,7 @@ export const App = () => {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/print" element={<PrintPage />} />
+      <Route path="/r/:token" element={<PublicResumePage />} />
 
       <Route element={<ProtectedLayout />}>
         <Route path="/app" element={<AppShell />}>

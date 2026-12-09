@@ -58,6 +58,15 @@ const migrations: string[] = [
     created_at TEXT NOT NULL
   );
   CREATE INDEX idx_resume_versions_resume_created ON resume_versions(resume_id, created_at DESC);
+  `,
+  // 2: link publico (um por curriculo). Apagar a linha desativa o link; um novo token invalida o antigo.
+  `
+  CREATE TABLE resume_shares (
+    resume_id  TEXT PRIMARY KEY REFERENCES resumes(id) ON DELETE CASCADE,
+    token      TEXT NOT NULL UNIQUE,
+    views      INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
   `
 ];
 

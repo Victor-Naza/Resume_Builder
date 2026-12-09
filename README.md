@@ -100,6 +100,7 @@ injeta o curriculo e imprime a pagina. Por isso o PDF sai com as mesmas quebras 
 - O frontend precisa estar rodando e acessivel pela API. A API usa `PRINT_URL` e, se ausente, `WEB_URL`
   (padrao `http://localhost:5173`). Em producao, aponte `PRINT_URL` para o frontend publicado.
 - Se a pagina nao abrir, a exportacao responde 503 com a URL tentada.
+- No maximo 2 PDFs sao gerados ao mesmo tempo (o link publico tambem gera PDF); acima disso, 429.
 
 Se o PDF falhar por falta do navegador:
 
@@ -113,8 +114,14 @@ ou aponte para um Chrome instalado no `backend/.env`:
 PUPPETEER_EXECUTABLE_PATH="C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
 ```
 
-## Importar modelo com IA
+## IA (importar e melhorar textos)
 
+A IA e opcional. Com uma chave configurada, ficam disponiveis: importar curriculo de arquivo/print/texto
+(inclusive perfil do LinkedIn colado), com revisao parte a parte antes de aplicar, e "Melhorar com IA"
+nos textos longos, com diff e Aceitar/Rejeitar. A IA nao pode inventar dados: o prompt proibe e a API
+avisa quando a sugestao traz numeros que nao estavam no texto original.
+
+Sem chave, o resto funciona normalmente (checagem ATS e comparacao com a vaga nao usam IA).
 Configure no `backend/.env`:
 
 ```bash
@@ -156,4 +163,16 @@ Curriculos (requer `Authorization: Bearer <accessToken>`):
 - `POST /resumes/:id/versions`
 - `POST /resumes/:id/versions/:versionId/restore`
 - `GET /resumes/:id/export/pdf`
-- `POST /resumes/:id/import-template` (multipart: `file` + opcionais `llmProvider`, `llmModel`)
+- `GET /resumes/:id/export/docx` (uma coluna, amigavel a ATS)
+- `GET /resumes/:id/share` | `POST /resumes/:id/share` | `DELETE /resumes/:id/share` (link publico)
+
+IA (requer `Authorization: Bearer <accessToken>`; nada e salvo, o frontend aplica o que o usuario aceitar):
+- `GET /ai/providers` (quais provedores tem chave configurada)
+- `POST /ai/import` (multipart: `file` ou `text`; opcionais `resumeId`, `llmProvider`, `llmModel`) -> proposta de curriculo
+- `POST /ai/rewrite` (`text`, `kind`, `goal`, opcionais `context`, `jobDescription`) -> sugestao + avisos
+
+Publico (sem login, pelo token do link):
+- `GET /public/resumes/:token` (conta uma visualizacao; `?view=0` nao conta)
+- `GET /public/resumes/:token/pdf`
+
+O backup JSON (Exportar > JSON) e gerado no navegador e reimportado em "Novo curriculo > Importar arquivo", sem IA.

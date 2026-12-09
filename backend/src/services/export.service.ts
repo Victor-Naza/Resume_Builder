@@ -10,6 +10,9 @@ const dateTag = (): string => new Date().toISOString().slice(0, 10);
 const printUrl = (): string => `${(env.PRINT_URL ?? env.WEB_URL).replace(/\/+$/, "")}/print`;
 
 const RENDER_TIMEOUT_MS = 20_000;
+/** Cada PDF abre um Chrome: limita quantos rodam juntos (o link publico tambem gera PDF). */
+const MAX_CONCURRENT_EXPORTS = 2;
+let runningExports = 0;
 
 export const buildExportBaseName = (resume: ResumeDto): string => {
   const source = resume.content.header.fullName || resume.title || "Curriculo";
@@ -21,6 +24,19 @@ export const buildExportBaseName = (resume: ResumeDto): string => {
  * paginacao do preview. O curriculo e injetado na pagina antes de ela carregar.
  */
 export const exportPdf = async (resume: ResumeDto): Promise<Buffer> => {
+  if (runningExports >= MAX_CONCURRENT_EXPORTS) {
+    throw new HttpError(429, "Muitos PDFs sendo gerados agora. Tente de novo em alguns segundos.");
+  }
+
+  runningExports += 1;
+  try {
+    return await renderPdf(resume);
+  } finally {
+    runningExports -= 1;
+  }
+};
+
+const renderPdf = async (resume: ResumeDto): Promise<Buffer> => {
   const launchOptions: Parameters<typeof puppeteer.launch>[0] = {
     headless: true,
     args: ["--no-sandbox", "--disable-setuid-sandbox"]

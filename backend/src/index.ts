@@ -8,8 +8,10 @@ import { importLegacyJsonIfPresent } from "./db/legacy-json-import.js";
 import { seedDemoUser, DEMO_USER } from "./db/seed.js";
 import { env } from "./lib/env.js";
 import { errorHandler } from "./middleware/error-handler.js";
+import aiRoutes from "./routes/ai.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import meRoutes from "./routes/me.routes.js";
+import publicRoutes from "./routes/public.routes.js";
 import resumesRoutes from "./routes/resumes.routes.js";
 
 getDb();
@@ -24,7 +26,9 @@ const app = express();
 app.use(helmet());
 app.use(
   cors({
-    origin: env.WEB_URL
+    origin: env.WEB_URL,
+    // Permite ao frontend ler o nome do arquivo exportado.
+    exposedHeaders: ["Content-Disposition"]
   })
 );
 app.use(express.json({ limit: "4mb" }));
@@ -37,6 +41,8 @@ app.get("/health", (_req, res) => {
 app.use("/auth", authRoutes);
 app.use("/me", meRoutes);
 app.use("/resumes", resumesRoutes);
+app.use("/public", publicRoutes);
+app.use("/ai", aiRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ message: "Rota nao encontrada" });

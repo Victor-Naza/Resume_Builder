@@ -14,21 +14,25 @@ import {
   createVersionRequest,
   downloadExportRequest,
   getResumeRequest,
-  importTemplateRequest,
   listVersionsRequest,
   restoreVersionRequest,
   updateResumeRequest
 } from "../models/resumes";
 import type { EditorTarget } from "../models/utils/editor-target";
+import { checkResume, type CheckAction } from "../models/utils/ats-check";
 import { createSection } from "../models/utils/resume-editor";
+import { resumeJsonFileName, toResumeJson } from "../models/utils/resume-json";
 import { useAutosave } from "../models/utils/use-autosave";
 import { useUndoable, type ChangeKind } from "../models/utils/use-undoable";
+import { AtsPanel } from "../views/editor/AtsPanel";
 import { EditorNav } from "../views/editor/EditorNav";
 import { EditorTopBar } from "../views/editor/EditorTopBar";
 import { HeaderEditor } from "../views/editor/HeaderEditor";
-import { ImportPanel, type ImportRequest } from "../views/editor/ImportPanel";
+import { ImportPanel } from "../views/editor/ImportPanel";
+import { JobMatchPanel } from "../views/editor/JobMatchPanel";
 import { PanelShell } from "../views/editor/PanelShell";
 import { SectionPanel } from "../views/editor/SectionPanel";
+import { ShareDialog } from "../views/editor/ShareDialog";
 import { TemplateSelector } from "../views/editor/TemplateSelector";
 import { ThemePanel } from "../views/editor/ThemePanel";
 import { VersionsPanel } from "../views/editor/VersionsPanel";
@@ -74,10 +78,14 @@ export const EditResumePage = () => {
   const [mobileView, setMobileView] = useState<"edit" | "preview">("edit");
   const [restoringVersionId, setRestoringVersionId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const loadedId = useRef<string | null>(null);
   // Documento fora da tela usado pelo painel de aparencia para contar paginas e "ajustar a 1 pagina"
   // (o preview pode estar oculto no celular).
   const measureRef = useRef<ResumeDocumentHandle | null>(null);
+  // Ultimo rascunho, para o "Desfazer" dos toasts saber se a mudanca ainda e a mais recente.
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const [measuredPages, setMeasuredPages] = useState<number | undefined>(undefined);
 
   const resumeQuery = useQuery({
@@ -165,34 +173,25 @@ export const EditResumePage = () => {
     onSettled: () => setRestoringVersionId(null)
   });
 
-  const importMutation = useMutation({
-    mutationFn: async (request: ImportRequest) => {
-      await flushQuietly();
-      return importTemplateRequest(id!, request.file, {
-        llmProvider: request.llmProvider,
-        llmModel: request.llmModel
-      });
-    },
-    onSuccess: (updated) => {
-      applyServerResume(updated, "Modelo importado e aplicado.");
-      setSelected({ kind: "header" });
-    },
-    onError: (error) => showToast({ tone: "error", message: errorMessage(error, "Erro ao importar modelo com IA.") })
-  });
+  const handleExport = async (format: "pdf" | "docx" | "json") => {
+    if (!id || !draft) {
+      return;
+    }
 
-  const handleExport = async () => {
-    if (!id) {
+    if (format === "json") {
+      // Gerado aqui mesmo, a partir do rascunho atual.
+      downloadBlob(new Blob([toResumeJson(draft)], { type: "application/json" }), resumeJsonFileName(draft));
       return;
     }
 
     setExporting(true);
     try {
-      // O PDF e gerado a partir do que esta salvo no servidor.
+      // PDF e DOCX sao gerados a partir do que esta salvo no servidor.
       await flush();
-      const { blob, fileName } = await downloadExportRequest(id, "pdf");
+      const { blob, fileName } = await downloadExportRequest(id, format);
       downloadBlob(blob, fileName);
     } catch (error) {
-      showToast({ tone: "error", message: errorMessage(error, "Falha ao exportar o PDF.") });
+      showToast({ tone: "error", message: errorMessage(error, `Falha ao exportar o ${format.toUpperCase()}.`) });
     } finally {
       setExporting(false);
     }
@@ -286,6 +285,12 @@ export const EditResumePage = () => {
     setMobileView("edit");
   }, []);
 
+  // Badge do item "Checagem ATS": problemas + avisos.
+  const checkCount = useMemo(
+    () => (draft ? checkResume(draft).issues.filter((issue) => issue.severity !== "info").length : 0),
+    [draft]
+  );
+
   if (!id) {
     return <p className="p-6 text-sm text-red-600">ID de currículo inválido.</p>;
   }
@@ -310,6 +315,71 @@ export const EditResumePage = () => {
       </div>
     );
   }
+
+  /**
+   * Aplica uma mudanca pontual (um passo de desfazer) com "Desfazer" no toast. O toast so desfaz
+   * se essa mudanca ainda for a ultima; senao, desfaria outra edicao feita depois.
+   */
+  const applyChange = (next: ResumeDto, message: string) => {
+    setDraft(() => next, "discrete");
+    showToast({
+      message,
+      actionLabel: "Desfazer",
+      onAction: () => {
+        if (draftRef.current === next) {
+          undo();
+        } else {
+          showToast({ message: "Houve outras alterações depois. Use ⌘/Ctrl Z para desfazer passo a passo." });
+        }
+      }
+    });
+  };
+
+  const withSections = (sections: ResumeSection[]): ResumeDto => ({ ...draft, content: { ...draft.content, sections } });
+
+  const runCheckAction = (action: CheckAction) => {
+    switch (action.kind) {
+      case "open":
+        selectTarget(action.target);
+        return;
+      case "addSection":
+        addSection(action.type);
+        return;
+      case "template":
+        applyChange({ ...draft, templateId: action.templateId }, "Template trocado.");
+        return;
+      case "renameSection":
+        applyChange(
+          withSections(sections.map((section) => (section.id === action.sectionId ? { ...section, title: action.title } : section))),
+          `Seção renomeada para “${action.title}”.`
+        );
+        return;
+      case "scale":
+        applyChange({ ...draft, theme: { ...draft.theme, contentScale: action.value } }, `Escala ajustada para ${Math.round(action.value * 100)}%.`);
+        return;
+    }
+  };
+
+  /** Termo da vaga -> lista de habilidades (cria a secao se nao existir). */
+  const addSkill = (term: string) => {
+    const skills = sections.find((section) => section.type === "skills");
+    let next: ResumeSection[];
+
+    if (!skills) {
+      const section = createSection("skills");
+      section.items[0].fields.name = term;
+      next = [...sections, section];
+    } else {
+      const [first, ...rest] = skills.items;
+      const current = first?.fields.name?.trim() ?? "";
+      const updatedFirst = first
+        ? { ...first, fields: { ...first.fields, name: current ? `${current}, ${term}` : term } }
+        : { ...createSection("skills").items[0], fields: { name: term } };
+      next = sections.map((section) => (section.id === skills.id ? { ...section, items: [updatedFirst, ...rest] } : section));
+    }
+
+    applyChange(withSections(next), `“${term}” adicionado às habilidades.`);
+  };
 
   /** Maior escala (em passos de 1%) com que o curriculo cabe em uma pagina. */
   const fitToOnePage = () => {
@@ -369,6 +439,7 @@ export const EditResumePage = () => {
             }
             onMove={(delta) => moveSection(current.id, delta)}
             onRemove={() => removeSection(current.id)}
+            resumeId={draft.id}
           />
         );
       }
@@ -401,8 +472,17 @@ export const EditResumePage = () => {
             </div>
           </>
         );
+      case "ats":
+        return <AtsPanel resume={draft} onAction={runCheckAction} />;
+      case "match":
+        return <JobMatchPanel resume={draft} onAddSkill={addSkill} />;
       case "import":
-        return <ImportPanel pending={importMutation.isPending} onImport={(request) => importMutation.mutate(request)} />;
+        return (
+          <ImportPanel
+            resume={draft}
+            onApply={(next, parts) => applyChange(next, `Importação aplicada (${parts} ${parts === 1 ? "parte" : "partes"}).`)}
+          />
+        );
       case "versions":
         return (
           <VersionsPanel
@@ -422,7 +502,8 @@ export const EditResumePage = () => {
     selected: current,
     onSelect: setSelected,
     onAddSection: addSection,
-    onReorderSections: (next: ResumeSection[]) => setSections(() => next, "discrete")
+    onReorderSections: (next: ResumeSection[]) => setSections(() => next, "discrete"),
+    checkCount
   };
 
   return (
@@ -438,7 +519,8 @@ export const EditResumePage = () => {
         onUndo={undo}
         onRedo={redo}
         exporting={exporting}
-        onExport={() => void handleExport()}
+        onExport={(format) => void handleExport(format)}
+        onShare={() => setShareOpen(true)}
       />
 
       <div className="flex shrink-0 justify-center border-b border-black/10 bg-white p-1.5 xl:hidden">
@@ -492,7 +574,8 @@ export const EditResumePage = () => {
           />
         </section>
       </div>
+
+      <ShareDialog resumeId={id} open={shareOpen} onClose={() => setShareOpen(false)} />
     </div>
   );
 };
-

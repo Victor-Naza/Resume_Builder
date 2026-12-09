@@ -4,6 +4,8 @@ export type EditorTarget =
   | { kind: "section"; id: string }
   | { kind: "template" }
   | { kind: "appearance" }
+  | { kind: "ats" }
+  | { kind: "match" }
   | { kind: "import" }
   | { kind: "versions" };
 

@@ -1,4 +1,6 @@
 import type {
+  PublicResumeDto,
+  ResumeShareDto,
   CreateResumeInput,
   CreateVersionInput,
   ResumeDto,
@@ -8,6 +10,11 @@ import type {
 import { buildDefaultResumeContent, defaultTheme } from "@curriculo/shared";
 import { HttpError } from "../lib/errors.js";
 import {
+  createShareRecord,
+  deleteShareRecord,
+  findResumeByShareToken,
+  findShareByResume,
+  incrementShareViews,
   createResumeRecord,
   createResumeVersionRecord,
   deleteResumeRecord,
@@ -18,12 +25,13 @@ import {
   updateResumeRecord
 } from "../models/resume.model.js";
 import {
+  toPublicResumeDto,
+  toResumeShareDto,
   toInputJson,
   toResumeDto,
   toResumeVersionDto,
   toResumeVersionSnapshot
 } from "../views/resume.view.js";
-import { analyzeTemplateWithAI, type TemplateImportFile } from "./template-import.service.js";
 
 const getOwnedResumeOrThrow = async (resumeId: string, userId: string) => {
   const resume = await findResumeByIdAndUser(resumeId, userId);
@@ -144,34 +152,40 @@ export const getResumeForExport = async (userId: string, resumeId: string): Prom
   return toResumeDto(resume);
 };
 
-export const importTemplateIntoResume = async (
-  userId: string,
-  resumeId: string,
-  input: {
-    file: TemplateImportFile;
-    llmProvider?: string;
-    llmModel?: string;
-  }
-): Promise<ResumeDto> => {
+/* ---------------------------------- Link publico ---------------------------------- */
+
+export const getShare = async (userId: string, resumeId: string): Promise<ResumeShareDto | null> => {
   const resume = await getOwnedResumeOrThrow(resumeId, userId);
-  const resumeDto = toResumeDto(resume);
-
-  const analyzed = await analyzeTemplateWithAI({
-    file: input.file,
-    llmProvider: input.llmProvider,
-    llmModel: input.llmModel,
-    currentTitle: resume.title,
-    currentTemplateId: resume.templateId as ResumeDto["templateId"],
-    currentContent: resumeDto.content,
-    currentTheme: resumeDto.theme
-  });
-
-  const updated = await updateResumeRecord(resume.id, {
-    title: analyzed.title,
-    templateId: analyzed.templateId,
-    content: toInputJson(analyzed.content),
-    theme: toInputJson(analyzed.theme)
-  });
-
-  return toResumeDto(updated);
+  const share = await findShareByResume(resume.id);
+  return share ? toResumeShareDto(share) : null;
 };
+
+/** Ativa o link (idempotente: se ja existe, devolve o atual). */
+export const enableShare = async (userId: string, resumeId: string): Promise<ResumeShareDto> => {
+  const resume = await getOwnedResumeOrThrow(resumeId, userId);
+  const existing = await findShareByResume(resume.id);
+  return toResumeShareDto(existing ?? (await createShareRecord(resume.id)));
+};
+
+export const disableShare = async (userId: string, resumeId: string): Promise<void> => {
+  const resume = await getOwnedResumeOrThrow(resumeId, userId);
+  await deleteShareRecord(resume.id);
+};
+
+const findSharedOrThrow = async (token: string) => {
+  const resume = token ? await findResumeByShareToken(token) : null;
+  if (!resume) {
+    throw new HttpError(404, "Link invalido ou desativado");
+  }
+  return resume;
+};
+
+export const getPublicResume = async (token: string, options: { countView: boolean }): Promise<PublicResumeDto> => {
+  const resume = await findSharedOrThrow(token);
+  if (options.countView) {
+    await incrementShareViews(token);
+  }
+  return toPublicResumeDto(resume);
+};
+
+export const getPublicResumeForExport = async (token: string): Promise<ResumeDto> => toResumeDto(await findSharedOrThrow(token));
