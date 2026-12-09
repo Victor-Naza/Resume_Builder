@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ResumeDto, ResumeSection, UpdateResumeInput } from "@curriculo/shared";
+import type { ResumeDto, ResumeSection, ResumeVersionDto, SectionType, UpdateResumeInput } from "@curriculo/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "react-router-dom";
+import clsx from "clsx";
+import { Link, useParams } from "react-router-dom";
 import {
   createVersionRequest,
   downloadExportRequest,
@@ -11,17 +12,21 @@ import {
   restoreVersionRequest,
   updateResumeRequest
 } from "../models/resumes";
+import type { EditorTarget } from "../models/utils/editor-target";
+import { createSection } from "../models/utils/resume-editor";
+import { useAutosave } from "../models/utils/use-autosave";
+import { useUndoable, type ChangeKind } from "../models/utils/use-undoable";
+import { EditorNav } from "../views/editor/EditorNav";
+import { EditorTopBar } from "../views/editor/EditorTopBar";
 import { HeaderEditor } from "../views/editor/HeaderEditor";
-import { SectionEditor } from "../views/editor/SectionEditor";
+import { ImportPanel, type ImportRequest } from "../views/editor/ImportPanel";
+import { PanelShell } from "../views/editor/PanelShell";
+import { SectionPanel } from "../views/editor/SectionPanel";
 import { TemplateSelector } from "../views/editor/TemplateSelector";
 import { ThemePanel } from "../views/editor/ThemePanel";
 import { VersionsPanel } from "../views/editor/VersionsPanel";
+import { useToast } from "../views/feedback/Toaster";
 import { ResumePreview } from "../views/ResumePreview";
-
-import { Listbox, ListboxButton, ListboxOption, ListboxOptions, Transition } from '@headlessui/react';
-import { ChevronDownIcon, CheckIcon } from '@heroicons/react/20/solid';
-import { Fragment } from 'react';
-
 
 const downloadBlob = (blob: Blob, fileName: string) => {
   const url = URL.createObjectURL(blob);
@@ -39,35 +44,29 @@ const buildPayload = (resume: ResumeDto): UpdateResumeInput => ({
   theme: resume.theme
 });
 
-const llmOptions = [
-  {
-    id: "gemini",
-    label: "Gemini 2.5 Flash",
-    provider: "gemini" as const,
-    model: "gemini-2.5-flash",
-    envHint: "GEMINI_API_KEY"
-  },
-  {
-    id: "chatgpt",
-    label: "ChatGPT 4.1 mini",
-    provider: "chatgpt" as const,
-    model: "gpt-4.1-mini",
-    envHint: "OPENAI_API_KEY"
-  }
-] as const;
+const errorMessage = (error: unknown, fallback: string): string =>
+  error instanceof Error && error.message ? error.message : fallback;
+
+const targetKey = (target: EditorTarget): string => (target.kind === "section" ? `section:${target.id}` : target.kind);
 
 export const EditResumePage = () => {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<ResumeDto | null>(null);
-  const [dirty, setDirty] = useState(false);
-  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
-  const [statusError, setStatusError] = useState<string | null>(null);
+  const { showToast } = useToast();
+  const {
+    value: draft,
+    set: setDraft,
+    undo,
+    redo,
+    reset: resetDraft,
+    canUndo,
+    canRedo
+  } = useUndoable<ResumeDto | null>(null);
+  const [selected, setSelected] = useState<EditorTarget>({ kind: "header" });
+  const [mobileView, setMobileView] = useState<"edit" | "preview">("edit");
   const [restoringVersionId, setRestoringVersionId] = useState<string | null>(null);
-  const [templateFile, setTemplateFile] = useState<File | null>(null);
-  const [fileInputKey, setFileInputKey] = useState(0);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [selectedLlmId, setSelectedLlmId] = useState<(typeof llmOptions)[number]["id"]>("gemini");
+  const [exporting, setExporting] = useState(false);
+  const loadedId = useRef<string | null>(null);
 
   const resumeQuery = useQuery({
     queryKey: ["resume", id],
@@ -81,395 +80,358 @@ export const EditResumePage = () => {
     enabled: Boolean(id)
   });
 
-  useEffect(() => {
-    if (resumeQuery.data) {
-      setDraft(resumeQuery.data);
-      setDirty(false);
-      setStatusError(null);
-    }
-  }, [resumeQuery.data]);
+  const payload = useMemo(() => (draft ? buildPayload(draft) : null), [draft]);
 
-  const saveMutation = useMutation({
-    mutationFn: (payload: UpdateResumeInput) => updateResumeRequest(id!, payload),
-    onSuccess: (updated) => {
-      setDraft(updated);
-      setDirty(false);
-      setLastSavedAt(new Date());
-      setStatusError(null);
+  const persist = useCallback(
+    async (value: UpdateResumeInput) => {
+      const updated = await updateResumeRequest(id!, value);
+      // Atualiza o cache sem tocar no rascunho: o usuario pode ter digitado durante o save.
       queryClient.setQueryData(["resume", id], updated);
       void queryClient.invalidateQueries({ queryKey: ["resumes"] });
     },
-    onError: (error) => {
-      setStatusError(error instanceof Error ? error.message : "Erro ao salvar currículo");
+    [id, queryClient]
+  );
+
+  const autosave = useAutosave({ value: payload, persist });
+  const { flush, markSaved } = autosave;
+  const flushQuietly = useCallback(() => flush().catch(() => undefined), [flush]);
+
+  // Carrega o curriculo uma unica vez por id; refetches depois disso nao sobrescrevem o rascunho.
+  useEffect(() => {
+    if (resumeQuery.data && loadedId.current !== id) {
+      loadedId.current = id ?? null;
+      resetDraft(resumeQuery.data);
+      markSaved(buildPayload(resumeQuery.data));
     }
-  });
+  }, [id, markSaved, resetDraft, resumeQuery.data]);
+
+  const updateDraft = useCallback(
+    (updater: (current: ResumeDto) => ResumeDto, kind: ChangeKind = "typing") =>
+      setDraft((current) => (current ? updater(current) : current), kind),
+    [setDraft]
+  );
+
+  /** Substitui o rascunho por uma versao vinda do servidor, com "Desfazer" no toast. */
+  const applyServerResume = useCallback(
+    (next: ResumeDto, message: string) => {
+      const before = draft;
+      setDraft(() => next, "discrete");
+      markSaved(buildPayload(next));
+      queryClient.setQueryData(["resume", id], next);
+      void queryClient.invalidateQueries({ queryKey: ["resumes"] });
+
+      showToast({
+        message,
+        actionLabel: before ? "Desfazer" : undefined,
+        onAction: before ? () => setDraft(() => before, "discrete") : undefined
+      });
+    },
+    [draft, id, markSaved, queryClient, setDraft, showToast]
+  );
 
   const createVersionMutation = useMutation({
-    mutationFn: (name: string) => createVersionRequest(id!, { name }),
-    onSuccess: () => {
+    mutationFn: async (name: string) => {
+      // A versao e tirada do estado do servidor: salva o que estiver pendente antes.
+      await flush();
+      return createVersionRequest(id!, { name });
+    },
+    onSuccess: (version) => {
       void queryClient.invalidateQueries({ queryKey: ["versions", id] });
-    }
+      showToast({ message: `Versão “${version.name}” salva.` });
+    },
+    onError: (error) => showToast({ tone: "error", message: errorMessage(error, "Não foi possível salvar a versão.") })
   });
 
   const restoreMutation = useMutation({
-    mutationFn: (versionId: string) => restoreVersionRequest(id!, versionId),
-    onSuccess: (restored) => {
-      setDraft(restored);
-      setDirty(false);
-      setStatusError(null);
-      void queryClient.invalidateQueries({ queryKey: ["resume", id] });
-      void queryClient.invalidateQueries({ queryKey: ["versions", id] });
-      void queryClient.invalidateQueries({ queryKey: ["resumes"] });
-    }
-  });
-
-  const importTemplateMutation = useMutation({
-    mutationFn: (payload: { file: File; llmProvider: "gemini" | "chatgpt"; llmModel: string }) =>
-      importTemplateRequest(id!, payload.file, {
-        llmProvider: payload.llmProvider,
-        llmModel: payload.llmModel
-      }),
-    onSuccess: (updated) => {
-      setDraft(updated);
-      setDirty(false);
-      setLastSavedAt(new Date());
-      setStatusError(null);
-      setTemplateFile(null);
-      setFileInputKey((value) => value + 1);
-      queryClient.setQueryData(["resume", id], updated);
-      void queryClient.invalidateQueries({ queryKey: ["resumes"] });
-      void queryClient.invalidateQueries({ queryKey: ["versions", id] });
+    mutationFn: async (version: ResumeVersionDto) => {
+      await flushQuietly();
+      return restoreVersionRequest(id!, version.id);
     },
-    onError: (error) => {
-      setStatusError(error instanceof Error ? error.message : "Erro ao importar modelo com IA");
-    }
+    onMutate: (version) => setRestoringVersionId(version.id),
+    onSuccess: (restored, version) => applyServerResume(restored, `Versão “${version.name}” restaurada.`),
+    onError: (error) => showToast({ tone: "error", message: errorMessage(error, "Não foi possível restaurar a versão.") }),
+    onSettled: () => setRestoringVersionId(null)
   });
 
-  const saveNow = useCallback(() => {
-    if (!draft || !dirty || !id || saveMutation.isPending) {
-      return;
-    }
-
-    saveMutation.mutate(buildPayload(draft));
-  }, [dirty, draft, id, saveMutation]);
-
-  useEffect(() => {
-    if (!dirty) {
-      return;
-    }
-
-    const timer = window.setInterval(() => {
-      saveNow();
-    }, 10000);
-
-    return () => window.clearInterval(timer);
-  }, [dirty, saveNow]);
-
-  useEffect(() => {
-    const handler = () => {
-      if (!draft || !dirty || !id) {
-        return;
-      }
-
-      void updateResumeRequest(id, buildPayload(draft)).catch(() => {
-        // best effort save before unload
+  const importMutation = useMutation({
+    mutationFn: async (request: ImportRequest) => {
+      await flushQuietly();
+      return importTemplateRequest(id!, request.file, {
+        llmProvider: request.llmProvider,
+        llmModel: request.llmModel
       });
-    };
+    },
+    onSuccess: (updated) => {
+      applyServerResume(updated, "Modelo importado e aplicado.");
+      setSelected({ kind: "header" });
+    },
+    onError: (error) => showToast({ tone: "error", message: errorMessage(error, "Erro ao importar modelo com IA.") })
+  });
 
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, [dirty, draft, id]);
-
-  const handleDownload = async (format: "pdf") => {
+  const handleExport = async () => {
     if (!id) {
       return;
     }
 
+    setExporting(true);
     try {
-      const { blob, fileName } = await downloadExportRequest(id, format);
+      // O PDF e gerado a partir do que esta salvo no servidor.
+      await flush();
+      const { blob, fileName } = await downloadExportRequest(id, "pdf");
       downloadBlob(blob, fileName);
     } catch (error) {
-      setStatusError(error instanceof Error ? error.message : "Falha ao exportar arquivo");
+      showToast({ tone: "error", message: errorMessage(error, "Falha ao exportar o PDF.") });
+    } finally {
+      setExporting(false);
     }
   };
 
-  const statusLabel = useMemo(() => {
-    if (saveMutation.isPending) {
-      return "Salvando...";
-    }
+  // Atalhos: desfazer, refazer e salvar.
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) {
+        return;
+      }
 
-    if (dirty) {
-      return "Alterações não salvas";
-    }
+      const key = event.key.toLowerCase();
+      if (key === "z") {
+        event.preventDefault();
+        if (event.shiftKey) {
+          redo();
+        } else {
+          undo();
+        }
+      } else if (key === "y") {
+        event.preventDefault();
+        redo();
+      } else if (key === "s") {
+        event.preventDefault();
+        void flushQuietly();
+      }
+    };
 
-    if (lastSavedAt) {
-      return `Último autosave: ${lastSavedAt.toLocaleTimeString("pt-BR")}`;
-    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [flushQuietly, redo, undo]);
 
-    return "Tudo salvo";
-  }, [dirty, lastSavedAt, saveMutation.isPending]);
+  const sections = draft?.content.sections ?? [];
 
-  const selectedLlmOption = useMemo(
-    () => llmOptions.find((option) => option.id === selectedLlmId) ?? llmOptions[0],
-    [selectedLlmId]
+  const setSections = useCallback(
+    (updater: (current: ResumeSection[]) => ResumeSection[], kind: ChangeKind) =>
+      updateDraft((current) => ({ ...current, content: { ...current.content, sections: updater(current.content.sections) } }), kind),
+    [updateDraft]
   );
 
-  const handlePreviewSectionsReorder = useCallback((sections: ResumeSection[]) => {
-    setDraft((current) =>
-      current
-        ? {
-            ...current,
-            content: {
-              ...current.content,
-              sections
-            }
+  const addSection = (type: SectionType) => {
+    const section = createSection(type);
+    setSections((current) => [...current, section], "discrete");
+    setSelected({ kind: "section", id: section.id });
+  };
+
+  const removeSection = (sectionId: string) => {
+    const index = sections.findIndex((section) => section.id === sectionId);
+    const removed = sections[index];
+    if (!removed) {
+      return;
+    }
+
+    setSections((current) => current.filter((section) => section.id !== sectionId), "discrete");
+    setSelected({ kind: "header" });
+    showToast({
+      message: `Seção “${removed.title || "Sem título"}” removida.`,
+      actionLabel: "Desfazer",
+      onAction: () => {
+        setSections((current) => {
+          if (current.some((section) => section.id === removed.id)) {
+            return current;
           }
-        : current
-    );
-    setDirty(true);
+
+          const next = [...current];
+          next.splice(Math.min(index, next.length), 0, removed);
+          return next;
+        }, "discrete");
+        setSelected({ kind: "section", id: removed.id });
+      }
+    });
+  };
+
+  const moveSection = (sectionId: string, delta: -1 | 1) =>
+    setSections((current) => {
+      const from = current.findIndex((section) => section.id === sectionId);
+      const to = from + delta;
+      if (from < 0 || to < 0 || to >= current.length) {
+        return current;
+      }
+
+      const next = [...current];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    }, "discrete");
+
+  const selectTarget = useCallback((target: EditorTarget) => {
+    setSelected(target);
+    setMobileView("edit");
   }, []);
 
   if (!id) {
-    return <p className="text-sm text-red-600">ID de currículo inválido.</p>;
-  }
-
-  if (resumeQuery.isLoading || !draft) {
-    return <p className="text-sm text-ink/70">Carregando currículo...</p>;
+    return <p className="p-6 text-sm text-red-600">ID de currículo inválido.</p>;
   }
 
   if (resumeQuery.isError) {
-    return <p className="text-sm text-red-600">Não foi possível carregar o currículo.</p>;
+    return (
+      <div className="grid min-h-screen place-items-center p-6 text-center">
+        <div>
+          <p className="text-sm text-red-600">{errorMessage(resumeQuery.error, "Não foi possível carregar o currículo.")}</p>
+          <Link to="/app" className="mt-3 inline-block text-sm font-semibold text-teal">
+            Voltar para meus currículos
+          </Link>
+        </div>
+      </div>
+    );
   }
 
-  return (
-    <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(720px,46vw)] xl:items-start">
-      <div className="min-w-0 space-y-4">
-        <article className="rounded-3xl border border-teal/20 bg-white p-4">
-          <h1 className="font-heading text-2xl font-bold text-ink">Editor</h1>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <label className="text-xs font-semibold text-ink/70">
-              Título do currículo
-              <input
-                value={draft.title}
-                onChange={(event) => {
-                  setDraft({ ...draft, title: event.target.value });
-                  setDirty(true);
-                }}
-                className="mt-1 w-full rounded-xl border border-black/10 px-3 py-2 text-sm"
-              />
-            </label>
-            <div className="text-xs font-semibold text-ink/70">
-              Status
-              <div className="mt-1 rounded-xl border border-black/10 bg-slate-50 px-3 py-2 text-sm text-ink/80">
-                {statusLabel}
-              </div>
-            </div>
-          </div>
+  if (!draft) {
+    return (
+      <div className="grid min-h-screen place-items-center">
+        <p className="text-sm text-ink/70">Carregando currículo…</p>
+      </div>
+    );
+  }
 
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={saveNow}
-              disabled={saveMutation.isPending || !dirty}
-              className="rounded-full bg-teal px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-            >
-              Salvar agora
-            </button>
-            <button
-              type="button"
-              onClick={() => handleDownload("pdf")}
-              className="rounded-full border border-ink/20 px-4 py-2 text-sm font-semibold"
-            >
-              Exportar PDF
-            </button>
-          </div>
+  // Se a secao aberta deixou de existir (ex.: desfez a criacao), volta para o cabecalho.
+  const current: EditorTarget =
+    selected.kind === "section" && !sections.some((section) => section.id === selected.id) ? { kind: "header" } : selected;
 
-          {statusError && <p className="mt-3 text-sm text-red-600">{statusError}</p>}
-        </article>
-
-        <article className="rounded-3xl border border-teal/20 bg-white p-4">
-          <h2 className="font-heading text-base font-bold text-ink">Template</h2>
-          <div className="mt-3">
+  const renderPanel = () => {
+    switch (current.kind) {
+      case "header":
+        return (
+          <HeaderEditor
+            header={draft.content.header}
+            onChange={(header) => updateDraft((resume) => ({ ...resume, content: { ...resume.content, header } }))}
+          />
+        );
+      case "section": {
+        const index = sections.findIndex((section) => section.id === current.id);
+        return (
+          <SectionPanel
+            section={sections[index]}
+            index={index}
+            total={sections.length}
+            onChange={(next, kind = "typing") =>
+              setSections((list) => list.map((section) => (section.id === next.id ? next : section)), kind)
+            }
+            onMove={(delta) => moveSection(current.id, delta)}
+            onRemove={() => removeSection(current.id)}
+          />
+        );
+      }
+      case "template":
+        return (
+          <PanelShell title="Template" description="O conteúdo é mantido ao trocar de template.">
             <TemplateSelector
+              compact
               value={draft.templateId}
-              onChange={(templateId) => {
-                setDraft({ ...draft, templateId });
-                setDirty(true);
-              }}
+              onChange={(templateId) => updateDraft((resume) => ({ ...resume, templateId }), "discrete")}
             />
-          </div>
-        </article>
+          </PanelShell>
+        );
+      case "appearance":
+        return <ThemePanel theme={draft.theme} onChange={(theme) => updateDraft((resume) => ({ ...resume, theme }))} />;
+      case "import":
+        return <ImportPanel pending={importMutation.isPending} onImport={(request) => importMutation.mutate(request)} />;
+      case "versions":
+        return (
+          <VersionsPanel
+            versions={versionsQuery.data ?? []}
+            loading={versionsQuery.isLoading}
+            creating={createVersionMutation.isPending}
+            restoringVersionId={restoringVersionId}
+            onCreate={(name) => createVersionMutation.mutate(name)}
+            onRestore={(version) => restoreMutation.mutate(version)}
+          />
+        );
+    }
+  };
 
-        <article className="rounded-3xl border border-teal/20 bg-white p-4">
-          <h2 className="font-heading text-base font-bold text-ink">Importar modelo com IA</h2>
-          <p className="mt-1 text-xs text-ink/70">
-            Envie print ou arquivo (.png, .jpg, .pdf, .docx, .txt). A IA copia esse modelo para o formato editavel do projeto.
-          </p>
+  const navProps = {
+    sections,
+    selected: current,
+    onSelect: setSelected,
+    onAddSection: addSection,
+    onReorderSections: (next: ResumeSection[]) => setSections(() => next, "discrete")
+  };
 
-          <div className="flex flex-col gap-1">
-  <span className="text-xs font-semibold text-ink/70">Modelo</span>
-  <Listbox
-    value={selectedLlmId}
-    onChange={(value) => setSelectedLlmId(value)}
-  >
-    <div className="relative mt-1">
-      {/* Botão Arredondado (Pílula) */}
-      <ListboxButton className="relative w-full cursor-default rounded-full border border-black/10 bg-white py-2 pl-4 pr-10 text-left text-sm focus:outline-none focus:ring-2 focus:ring-teal/50 transition-all">
-        <span className="block truncate">
-          {llmOptions.find((opt) => opt.id === selectedLlmId)?.label}
-        </span>
-        <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-          <ChevronDownIcon className="h-5 w-5 text-gray-400" aria-hidden="true" />
-        </span>
-      </ListboxButton>
+  return (
+    <div className="flex h-screen flex-col bg-slate-50 font-body text-ink">
+      <EditorTopBar
+        title={draft.title}
+        onTitleChange={(title) => updateDraft((resume) => ({ ...resume, title }))}
+        saveStatus={autosave.status}
+        lastSavedAt={autosave.lastSavedAt}
+        onRetrySave={() => void flushQuietly()}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        onUndo={undo}
+        onRedo={redo}
+        exporting={exporting}
+        onExport={() => void handleExport()}
+      />
 
-      <Transition
-        as={Fragment}
-        leave="transition ease-in duration-100"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-      >
-        {/* Caixa de Opções Arredondada */}
-        <ListboxOptions className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-2xl bg-white py-1 text-sm shadow-xl ring-1 ring-black/5 focus:outline-none">
-          {llmOptions.map((option) => (
-            <ListboxOption
-              key={option.id}
-              value={option.id}
-              className={({ focus }) =>
-                `relative cursor-default select-none py-2 pl-10 pr-4 transition-colors ${
-                  focus ? 'bg-teal/10 text-teal-900' : 'text-ink'
-                }`
-              }
-            >
-              {({ selected }) => (
-                <>
-                  <span className={`block truncate ${selected ? 'font-semibold' : 'font-normal'}`}>
-                    {option.label}
-                  </span>
-                  {selected ? (
-                    <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-teal-600">
-                      <CheckIcon className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                  ) : null}
-                </>
-              )}
-            </ListboxOption>
-          ))}
-        </ListboxOptions>
-      </Transition>
-    </div>
-  </Listbox>
-</div>
-          <div className="mt-3">
-            <input
-              key={fileInputKey}
-              ref={fileInputRef}
-              type="file"
-              accept=".png,.jpg,.jpeg,.webp,.pdf,.doc,.docx,.txt,.md,.rtf"
-              onChange={(event) => {
-                const nextFile = event.target.files?.[0] ?? null;
-                setTemplateFile(nextFile);
-              }}
-              className="hidden"
-            />
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="rounded-full border border-ink/20 px-4 py-2 text-sm font-semibold text-ink hover:border-teal"
-              >
-                {templateFile ? "Trocar arquivo" : "Selecionar arquivo"}
-              </button>
-              <span className="text-xs text-ink/70">
-                {templateFile ? templateFile.name : "Nenhum arquivo selecionado"}
-              </span>
-            </div>
-          </div>
-
-          <div className="mt-3 flex flex-wrap gap-2">
+      <div className="flex shrink-0 justify-center border-b border-black/10 bg-white p-1.5 xl:hidden">
+        <div role="tablist" aria-label="Modo de exibição" className="inline-flex rounded-lg bg-black/5 p-0.5">
+          {(["edit", "preview"] as const).map((view) => (
             <button
+              key={view}
               type="button"
-              onClick={() => {
-                if (!templateFile) {
-                  setStatusError("Selecione um arquivo para importar.");
-                  return;
-                }
-
-                setStatusError(null);
-                importTemplateMutation.mutate({
-                  file: templateFile,
-                  llmProvider: selectedLlmOption.provider,
-                  llmModel: selectedLlmOption.model
-                });
-              }}
-              disabled={importTemplateMutation.isPending || !templateFile}
-              className="rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              role="tab"
+              aria-selected={mobileView === view}
+              onClick={() => setMobileView(view)}
+              className={clsx(
+                "rounded-md px-4 py-1.5 text-sm font-semibold transition",
+                mobileView === view ? "bg-white text-ink shadow-sm" : "text-ink/60"
+              )}
             >
-              {importTemplateMutation.isPending ? "Analisando..." : "Analisar e aplicar modelo"}
+              {view === "edit" ? "Editar" : "Visualizar"}
             </button>
-            <p className="self-center text-xs text-ink/60">
-              Requer API ativa (`VITE_USE_API=true`) e {selectedLlmOption.envHint} no backend.
-            </p>
-          </div>
-        </article>
-
-        <HeaderEditor
-          header={draft.content.header}
-          onChange={(header) => {
-            setDraft({
-              ...draft,
-              content: {
-                ...draft.content,
-                header
-              }
-            });
-            setDirty(true);
-          }}
-        />
-
-        <ThemePanel
-          theme={draft.theme}
-          onChange={(theme) => {
-            setDraft({ ...draft, theme });
-            setDirty(true);
-          }}
-        />
-
-        <SectionEditor
-          sections={draft.content.sections}
-          onChange={(sections) => {
-            setDraft({
-              ...draft,
-              content: {
-                ...draft.content,
-                sections
-              }
-            });
-            setDirty(true);
-          }}
-        />
-
-        <VersionsPanel
-          versions={versionsQuery.data ?? []}
-          loading={versionsQuery.isLoading}
-          creating={createVersionMutation.isPending}
-          restoringVersionId={restoringVersionId}
-          onCreate={(name) => createVersionMutation.mutate(name)}
-          onRestore={(versionId) => {
-            setRestoringVersionId(versionId);
-            restoreMutation.mutate(versionId, {
-              onSettled: () => setRestoringVersionId(null)
-            });
-          }}
-        />
+          ))}
+        </div>
       </div>
 
-      <aside className="min-w-0 xl:w-full xl:flex-none xl:sticky xl:top-4 xl:h-[calc(100vh-2rem)] xl:pl-3 xl:border-l xl:border-black/10">
-        <h2 className="mb-2 font-heading text-xl font-bold text-ink">Preview</h2>
-        <ResumePreview resume={draft} onSectionsReorder={handlePreviewSectionsReorder} />
-      </aside>
-    </section>
+      <div className="flex min-h-0 flex-1">
+        <aside className="hidden w-56 shrink-0 overflow-y-auto border-r border-black/10 bg-white xl:block">
+          <EditorNav variant="sidebar" {...navProps} />
+        </aside>
+
+        <main
+          className={clsx(
+            "min-w-0 flex-1 flex-col overflow-hidden bg-white xl:flex xl:w-[460px] xl:flex-none xl:border-r xl:border-black/10 2xl:w-[540px]",
+            mobileView === "edit" ? "flex" : "hidden"
+          )}
+        >
+          <div className="xl:hidden">
+            <EditorNav variant="bar" {...navProps} />
+          </div>
+          {/* key: cada parte abre com o painel no topo e estado proprio. */}
+          <div key={targetKey(current)} className="min-h-0 flex-1 overflow-y-auto">
+            {renderPanel()}
+          </div>
+        </main>
+
+        <section
+          aria-label="Visualização do currículo"
+          className={clsx("min-w-0 flex-1 xl:block", mobileView === "preview" ? "block" : "hidden")}
+        >
+          <ResumePreview
+            resume={draft}
+            selected={current}
+            onSelect={selectTarget}
+            onSectionsReorder={(next) => setSections(() => next, "discrete")}
+          />
+        </section>
+      </div>
+    </div>
   );
 };
 

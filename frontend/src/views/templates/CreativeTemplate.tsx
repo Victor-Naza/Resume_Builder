@@ -101,7 +101,7 @@ export const CreativeTemplate = ({ resume }: { resume: ResumeDto }) => {
 
   return (
     <article className="h-full bg-white" style={baseThemeStyle(resume.theme)}>
-      <header
+      <header data-edit-header
         className="relative overflow-hidden px-6 py-6 text-white"
         style={{
           background: `linear-gradient(125deg, ${resume.theme.secondaryColor}, ${resume.theme.primaryColor})`

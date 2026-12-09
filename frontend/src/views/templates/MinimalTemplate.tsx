@@ -5,7 +5,7 @@ import { SectionItems } from "./SectionItems";
 export const MinimalTemplate = ({ resume }: { resume: ResumeDto }) => {
   return (
     <article className="h-full bg-white p-7" style={baseThemeStyle(resume.theme)}>
-      <header className="border-b-4 pb-4" style={{ borderColor: resume.theme.primaryColor }}>
+      <header data-edit-header className="border-b-4 pb-4" style={{ borderColor: resume.theme.primaryColor }}>
         <h1 className="text-3xl font-bold leading-tight break-words">{resume.content.header.fullName}</h1>
         <p className="mt-1 text-lg font-semibold break-words" style={{ color: resume.theme.secondaryColor }}>
           {resume.content.header.role}

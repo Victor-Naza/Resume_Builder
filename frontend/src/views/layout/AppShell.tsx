@@ -12,6 +12,11 @@ export const AppShell = () => {
     navigate("/login");
   };
 
+  // O editor ocupa a tela inteira e tem barra propria (voltar, salvar, exportar).
+  if (isResumeEditPage) {
+    return <Outlet />;
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-mint via-cream to-white text-ink font-body">
       <header className="border-b border-teal/20 bg-white/70 backdrop-blur-md">
@@ -30,7 +35,7 @@ export const AppShell = () => {
           </div>
         </div>
       </header>
-      <main className={`mx-auto w-full px-5 py-6 ${isResumeEditPage ? "max-w-none" : "max-w-7xl"}`}>
+      <main className="mx-auto w-full max-w-7xl px-5 py-6">
         <Outlet />
       </main>
     </div>

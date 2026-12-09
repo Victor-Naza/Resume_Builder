@@ -5,7 +5,7 @@ import { SectionItems } from "./SectionItems";
 export const ModernTemplate = ({ resume }: { resume: ResumeDto }) => {
   return (
     <article className="h-full bg-white" style={baseThemeStyle(resume.theme)}>
-      <header
+      <header data-edit-header
         className="px-7 py-6 text-white"
         style={{
           background: `linear-gradient(125deg, ${resume.theme.primaryColor}, ${resume.theme.secondaryColor})`

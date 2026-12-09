@@ -9,21 +9,23 @@ export const ProfessionalTemplate = ({ resume }: { resume: ResumeDto }) => {
   return (
     <article className="grid h-full grid-cols-[32%_68%] bg-white" style={baseThemeStyle(resume.theme)}>
       <aside className="p-4 text-white" style={{ backgroundColor: resume.theme.secondaryColor }}>
-        <h1 className="text-2xl font-bold leading-tight break-words">{resume.content.header.fullName}</h1>
-        <p className="mt-1 text-base break-words">{resume.content.header.role}</p>
-        <div className="mt-3 space-y-1 text-xs break-words">
-          {[
-            resume.content.header.email,
-            resume.content.header.phone,
-            resume.content.header.location,
-            resume.content.header.website,
-            resume.content.header.linkedIn,
-            resume.content.header.github
-          ]
-            .filter(Boolean)
-            .map((value) => (
-              <p key={value}>{value}</p>
-            ))}
+        <div data-edit-header>
+          <h1 className="text-2xl font-bold leading-tight break-words">{resume.content.header.fullName}</h1>
+          <p className="mt-1 text-base break-words">{resume.content.header.role}</p>
+          <div className="mt-3 space-y-1 text-xs break-words">
+            {[
+              resume.content.header.email,
+              resume.content.header.phone,
+              resume.content.header.location,
+              resume.content.header.website,
+              resume.content.header.linkedIn,
+              resume.content.header.github
+            ]
+              .filter(Boolean)
+              .map((value) => (
+                <p key={value}>{value}</p>
+              ))}
+          </div>
         </div>
 
         <div className={`mt-5 ${sectionGapClass(resume.theme)}`}>

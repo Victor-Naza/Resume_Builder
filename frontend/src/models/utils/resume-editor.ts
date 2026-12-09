@@ -5,17 +5,17 @@ export const templateOptions: Array<{ id: TemplateId; label: string; description
   {
     id: "minimal",
     label: "Minimalista",
-    description: "Uma coluna limpa e foco em conteudo."
+    description: "Uma coluna limpa e foco em conteúdo."
   },
   {
     id: "modern",
     label: "Moderno",
-    description: "Cabecalho forte e blocos destacados."
+    description: "Cabeçalho forte e blocos destacados."
   },
   {
     id: "professional",
     label: "Profissional",
-    description: "Duas colunas com informacoes laterais."
+    description: "Duas colunas com informações laterais."
   },
   {
     id: "executive",
@@ -31,11 +31,11 @@ export const templateOptions: Array<{ id: TemplateId; label: string; description
 
 export const sectionTypeOptions: Array<{ type: SectionType; label: string }> = [
   { type: "summary", label: "Resumo" },
-  { type: "experience", label: "Experiencia" },
-  { type: "education", label: "Educacao" },
+  { type: "experience", label: "Experiência" },
+  { type: "education", label: "Educação" },
   { type: "skills", label: "Habilidades" },
   { type: "projects", label: "Projetos" },
-  { type: "certifications", label: "Certificacoes" },
+  { type: "certifications", label: "Certificações" },
   { type: "languages", label: "Idiomas" },
   { type: "custom", label: "Personalizada" }
 ];
@@ -51,32 +51,32 @@ const defaultFieldConfigMap: Record<SectionType, FieldConfig[]> = {
   experience: [
     { key: "role", label: "Cargo" },
     { key: "company", label: "Empresa" },
-    { key: "startDate", label: "Inicio" },
+    { key: "startDate", label: "Início" },
     { key: "endDate", label: "Fim" },
     { key: "location", label: "Local" },
-    { key: "description", label: "Descricao", multiline: true }
+    { key: "description", label: "Descrição", multiline: true }
   ],
   education: [
-    { key: "degree", label: "Curso/Titulo" },
-    { key: "institution", label: "Instituicao" },
-    { key: "startDate", label: "Inicio" },
+    { key: "degree", label: "Curso/Título" },
+    { key: "institution", label: "Instituição" },
+    { key: "startDate", label: "Início" },
     { key: "endDate", label: "Fim" },
-    { key: "description", label: "Descricao", multiline: true }
+    { key: "description", label: "Descrição", multiline: true }
   ],
-  skills: [{ key: "name", label: "Skills (separadas por virgula)", multiline: true }],
+  skills: [{ key: "name", label: "Habilidades (separadas por vírgula)", multiline: true }],
   projects: [
     { key: "name", label: "Projeto" },
     { key: "link", label: "Link" },
-    { key: "description", label: "Descricao", multiline: true }
+    { key: "description", label: "Descrição", multiline: true }
   ],
   certifications: [
-    { key: "name", label: "Certificacao" },
+    { key: "name", label: "Certificação" },
     { key: "issuer", label: "Emissor" },
     { key: "year", label: "Ano" }
   ],
   languages: [
     { key: "language", label: "Idioma" },
-    { key: "level", label: "Nivel" }
+    { key: "level", label: "Nível" }
   ],
   custom: [{ key: "titulo", label: "Campo", multiline: false }]
 };

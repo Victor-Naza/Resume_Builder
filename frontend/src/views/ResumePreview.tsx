@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ResumeDto, ResumeSection } from "@curriculo/shared";
+import type { EditorTarget } from "../models/utils/editor-target";
 import { CreativeTemplate } from "./templates/CreativeTemplate";
 import { ExecutiveTemplate } from "./templates/ExecutiveTemplate";
 import { MinimalTemplate } from "./templates/MinimalTemplate";
@@ -10,7 +11,7 @@ const PAGE_WIDTH = 794;
 const A4_PAGE_HEIGHT = 1123;
 const MIN_PAGE_HEIGHT = A4_PAGE_HEIGHT;
 const ZOOM_STEP = 0.1;
-const MIN_ZOOM = 0.6;
+const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 1.8;
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
@@ -98,10 +99,26 @@ const sectionSnippet = (section: ResumeSection): string => {
 interface ResumePreviewProps {
   resume: ResumeDto;
   onSectionsReorder?: (sections: ResumeSection[]) => void;
+  /** Parte destacada no preview (a que esta aberta no editor). */
+  selected?: EditorTarget;
+  /** Clique numa secao ou no cabecalho do preview abre essa parte no editor. */
+  onSelect?: (target: EditorTarget) => void;
 }
 
-export const ResumePreview = ({ resume, onSectionsReorder }: ResumePreviewProps) => {
-  const [zoom, setZoom] = useState(1);
+const targetSelector = (target: EditorTarget | undefined): string | null => {
+  if (target?.kind === "section") {
+    return `[data-section-id="${CSS.escape(target.id)}"]`;
+  }
+
+  return target?.kind === "header" ? "[data-edit-header]" : null;
+};
+
+export const ResumePreview = ({ resume, onSectionsReorder, selected, onSelect }: ResumePreviewProps) => {
+  // "fit" acompanha a largura disponivel; um numero e zoom manual.
+  const [zoomMode, setZoomMode] = useState<"fit" | number>("fit");
+  const [fitZoom, setFitZoom] = useState(1);
+  const zoom = zoomMode === "fit" ? fitZoom : zoomMode;
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const [pageHeight, setPageHeight] = useState(MIN_PAGE_HEIGHT);
   const [isExpanded, setIsExpanded] = useState(false);
   const [showOrganizer, setShowOrganizer] = useState(false);
@@ -174,6 +191,54 @@ export const ResumePreview = ({ resume, onSectionsReorder }: ResumePreviewProps)
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isExpanded]);
+
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (!node) {
+      return;
+    }
+
+    const observer = new ResizeObserver(([entry]) => {
+      // 24px = padding da area de rolagem.
+      const available = entry.contentRect.width - 24;
+      setFitZoom(clamp(Number((available / PAGE_WIDTH).toFixed(3)), MIN_ZOOM, MAX_ZOOM));
+    });
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  // Destaca no preview a parte aberta no editor e rola ate ela se estiver fora de vista.
+  useEffect(() => {
+    const page = pageRef.current;
+    if (!page) {
+      return;
+    }
+
+    page.querySelectorAll("[data-selected]").forEach((element) => element.removeAttribute("data-selected"));
+    const selector = targetSelector(selected);
+    const element = selector ? page.querySelector<HTMLElement>(selector) : null;
+
+    if (element) {
+      element.setAttribute("data-selected", "true");
+      element.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }, [selected, resume]);
+
+  const handleCanvasClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!onSelect) {
+      return;
+    }
+
+    const element = event.target as HTMLElement;
+    const sectionId = element.closest<HTMLElement>("[data-section-id]")?.dataset.sectionId;
+
+    if (sectionId) {
+      onSelect({ kind: "section", id: sectionId });
+    } else if (element.closest("[data-edit-header]")) {
+      onSelect({ kind: "header" });
+    }
+  };
 
   const applyReorder = (targetId: string) => {
     if (!draggingId || !onSectionsReorder) {
@@ -275,7 +340,10 @@ export const ResumePreview = ({ resume, onSectionsReorder }: ResumePreviewProps)
   };
 
   const renderA4Preview = (options: { maxHeightClass: string; measureHeight: boolean }) => (
-    <div className={`${options.maxHeightClass} overflow-auto rounded-xl border border-black/10 bg-slate-100 p-3`}>
+    <div
+      ref={options.measureHeight ? scrollRef : undefined}
+      className={`${options.maxHeightClass} overflow-auto bg-slate-100 p-3`}
+    >
       <div className="relative mx-auto" style={{ width: `${scaledWidth}px`, height: `${previewCanvasHeight}px` }}>
         {Array.from({ length: Math.max(0, pageCount - 1) }).map((_, index) => (
           <div
@@ -287,7 +355,8 @@ export const ResumePreview = ({ resume, onSectionsReorder }: ResumePreviewProps)
 
         <div
           ref={options.measureHeight ? pageRef : undefined}
-          className="origin-top-left bg-white shadow-md"
+          onClick={options.measureHeight ? handleCanvasClick : undefined}
+          className={`origin-top-left bg-white shadow-md ${options.measureHeight && onSelect ? "resume-canvas" : ""}`}
           style={{
             width: `${PAGE_WIDTH}px`,
             minHeight: `${MIN_PAGE_HEIGHT}px`,
@@ -454,13 +523,20 @@ export const ResumePreview = ({ resume, onSectionsReorder }: ResumePreviewProps)
 
   return (
     <>
-      <div className="w-full min-w-0 rounded-3xl border border-black/10 bg-slate-200 p-3 shadow-lg">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-ink/70">Visualizacao</p>
+      <div className="flex h-full min-h-0 w-full min-w-0 flex-col bg-slate-100">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-black/10 bg-white px-3 py-2">
+          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-ink/60">
+            Visualização
+            {onSelect ? (
+              <span className="ml-2 hidden font-normal normal-case tracking-normal text-ink/45 md:inline">
+                Clique numa parte para editar
+              </span>
+            ) : null}
+          </p>
           <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={() => setZoom((value) => clamp(Number((value - ZOOM_STEP).toFixed(2)), MIN_ZOOM, MAX_ZOOM))}
+              onClick={() => setZoomMode(clamp(Number((zoom - ZOOM_STEP).toFixed(2)), MIN_ZOOM, MAX_ZOOM))}
               className="rounded-full border border-black/15 bg-white px-2 py-0.5 text-xs font-semibold text-ink"
             >
               -
@@ -468,30 +544,33 @@ export const ResumePreview = ({ resume, onSectionsReorder }: ResumePreviewProps)
             <span className="min-w-12 text-center text-xs font-semibold text-ink/80">{zoomLabel}</span>
             <button
               type="button"
-              onClick={() => setZoom((value) => clamp(Number((value + ZOOM_STEP).toFixed(2)), MIN_ZOOM, MAX_ZOOM))}
+              onClick={() => setZoomMode(clamp(Number((zoom + ZOOM_STEP).toFixed(2)), MIN_ZOOM, MAX_ZOOM))}
               className="rounded-full border border-black/15 bg-white px-2 py-0.5 text-xs font-semibold text-ink"
             >
               +
             </button>
             <button
               type="button"
-              onClick={() => setZoom(1)}
-              className="rounded-full border border-black/15 bg-white px-2 py-0.5 text-xs font-semibold text-ink"
+              onClick={() => setZoomMode("fit")}
+              aria-pressed={zoomMode === "fit"}
+              className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${
+                zoomMode === "fit" ? "border-teal bg-teal/10 text-teal" : "border-black/15 bg-white text-ink"
+              }`}
             >
-              100%
+              Ajustar
             </button>
             <span className="ml-1 text-[11px] font-semibold text-ink/60">A4: {pageCount} p.</span>
             <button
               type="button"
               onClick={() => setIsExpanded(true)}
-              className="rounded-full border border-black/15 bg-white px-2 py-0.5 text-xs font-semibold text-ink"
+              className="hidden rounded-full border border-black/15 bg-white px-2 py-0.5 text-xs font-semibold text-ink sm:inline-block"
             >
               Ampliar
             </button>
           </div>
         </div>
 
-        {renderA4Preview({ maxHeightClass: "max-h-[calc(100vh-10rem)]", measureHeight: true })}
+        <div className="min-h-0 flex-1">{renderA4Preview({ maxHeightClass: "h-full", measureHeight: true })}</div>
       </div>
 
       {isExpanded && (
@@ -504,7 +583,7 @@ export const ResumePreview = ({ resume, onSectionsReorder }: ResumePreviewProps)
               <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => setZoom((value) => clamp(Number((value - ZOOM_STEP).toFixed(2)), MIN_ZOOM, MAX_ZOOM))}
+                  onClick={() => setZoomMode(clamp(Number((zoom - ZOOM_STEP).toFixed(2)), MIN_ZOOM, MAX_ZOOM))}
                   className="rounded-full border border-black/15 bg-white px-2 py-0.5 text-xs font-semibold text-ink"
                 >
                   -
@@ -512,14 +591,14 @@ export const ResumePreview = ({ resume, onSectionsReorder }: ResumePreviewProps)
                 <span className="min-w-12 text-center text-xs font-semibold text-ink/80">{zoomLabel}</span>
                 <button
                   type="button"
-                  onClick={() => setZoom((value) => clamp(Number((value + ZOOM_STEP).toFixed(2)), MIN_ZOOM, MAX_ZOOM))}
+                  onClick={() => setZoomMode(clamp(Number((zoom + ZOOM_STEP).toFixed(2)), MIN_ZOOM, MAX_ZOOM))}
                   className="rounded-full border border-black/15 bg-white px-2 py-0.5 text-xs font-semibold text-ink"
                 >
                   +
                 </button>
                 <button
                   type="button"
-                  onClick={() => setZoom(1)}
+                  onClick={() => setZoomMode(1)}
                   className="rounded-full border border-black/15 bg-white px-2 py-0.5 text-xs font-semibold text-ink"
                 >
                   100%

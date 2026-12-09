@@ -17,7 +17,7 @@ export const ExecutiveTemplate = ({ resume }: { resume: ResumeDto }) => {
 
   return (
     <article className="h-full bg-white" style={baseThemeStyle(resume.theme)}>
-      <header
+      <header data-edit-header
         className="border-b px-6 py-5"
         style={{ borderColor: `${resume.theme.primaryColor}50` }}
       >

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ResumeDto } from "@curriculo/shared";
@@ -7,10 +8,17 @@ import {
   listResumesRequest,
   updateResumeRequest
 } from "../models/resumes";
+import { useToast } from "../views/feedback/Toaster";
 import { ResumeCard } from "../views/ResumeCard";
+
+const errorMessage = (error: unknown, fallback: string): string =>
+  error instanceof Error && error.message ? error.message : fallback;
 
 export const DashboardPage = () => {
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
+  // Exclusoes aguardando o fim do aviso com "Desfazer": somem da lista, mas ainda existem no servidor.
+  const [pendingDeleteIds, setPendingDeleteIds] = useState<Set<string>>(() => new Set());
 
   const resumesQuery = useQuery({
     queryKey: ["resumes"],
@@ -19,41 +27,52 @@ export const DashboardPage = () => {
 
   const duplicateMutation = useMutation({
     mutationFn: duplicateResumeRequest,
-    onSuccess: () => {
+    onSuccess: (copy) => {
       void queryClient.invalidateQueries({ queryKey: ["resumes"] });
-    }
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: deleteResumeRequest,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["resumes"] });
-    }
+      showToast({ message: `Cópia criada: “${copy.title}”.` });
+    },
+    onError: (error) => showToast({ tone: "error", message: errorMessage(error, "Não foi possível duplicar.") })
   });
 
   const renameMutation = useMutation({
     mutationFn: ({ id, title }: { id: string; title: string }) => updateResumeRequest(id, { title }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["resumes"] });
-    }
+    },
+    onError: (error) => showToast({ tone: "error", message: errorMessage(error, "Não foi possível renomear.") })
   });
 
-  const handleDelete = (id: string) => {
-    if (!window.confirm("Deseja mesmo excluir este currículo?")) {
-      return;
-    }
+  const setPending = (id: string, pending: boolean) =>
+    setPendingDeleteIds((current) => {
+      const next = new Set(current);
+      if (pending) {
+        next.add(id);
+      } else {
+        next.delete(id);
+      }
+      return next;
+    });
 
-    deleteMutation.mutate(id);
+  const handleDelete = (resume: ResumeDto) => {
+    setPending(resume.id, true);
+
+    showToast({
+      message: `“${resume.title}” excluído.`,
+      actionLabel: "Desfazer",
+      onAction: () => setPending(resume.id, false),
+      // Chamada direta (sem useMutation) para concluir mesmo se o usuario ja saiu desta pagina.
+      onExpire: () => {
+        deleteResumeRequest(resume.id)
+          .then(() => queryClient.invalidateQueries({ queryKey: ["resumes"] }))
+          .catch((error: unknown) =>
+            showToast({ tone: "error", message: errorMessage(error, "Não foi possível excluir o currículo.") })
+          )
+          .finally(() => setPending(resume.id, false));
+      }
+    });
   };
 
-  const handleRename = (resume: ResumeDto) => {
-    const nextTitle = window.prompt("Novo nome do currículo:", resume.title);
-    if (!nextTitle?.trim()) {
-      return;
-    }
-
-    renameMutation.mutate({ id: resume.id, title: nextTitle.trim() });
-  };
+  const resumes = resumesQuery.data?.filter((resume) => !pendingDeleteIds.has(resume.id)) ?? [];
 
   return (
     <section>
@@ -72,27 +91,26 @@ export const DashboardPage = () => {
 
       {resumesQuery.isLoading && <p className="text-sm text-ink/70">Carregando currículos...</p>}
       {resumesQuery.isError && (
-        <p className="text-sm text-red-600">Falha ao carregar currículos.</p>
+        <p className="text-sm text-red-600">{errorMessage(resumesQuery.error, "Falha ao carregar currículos.")}</p>
       )}
 
-      {!resumesQuery.isLoading && resumesQuery.data?.length === 0 && (
+      {!resumesQuery.isLoading && !resumesQuery.isError && resumes.length === 0 && (
         <div className="rounded-3xl border border-teal/20 bg-white p-6 text-center">
           <p className="text-ink/70">Você ainda não tem currículos. Crie o primeiro agora.</p>
         </div>
       )}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {resumesQuery.data?.map((resume) => (
+        {resumes.map((resume) => (
           <ResumeCard
             key={resume.id}
             resume={resume}
             onDuplicate={(id) => duplicateMutation.mutate(id)}
             onDelete={handleDelete}
-            onRename={handleRename}
+            onRename={(id, title) => renameMutation.mutate({ id, title })}
           />
         ))}
       </div>
     </section>
   );
 };
-
