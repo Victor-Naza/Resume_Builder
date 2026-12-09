@@ -46,7 +46,18 @@ const renderPdf = async (resume: ResumeDto): Promise<Buffer> => {
     launchOptions.executablePath = env.PUPPETEER_EXECUTABLE_PATH.trim();
   }
 
-  const browser = await puppeteer.launch(launchOptions);
+  let browser: Awaited<ReturnType<typeof puppeteer.launch>>;
+  try {
+    browser = await puppeteer.launch(launchOptions);
+  } catch (error) {
+    // Comum depois de atualizar o puppeteer: a versao nova procura um Chrome que nao foi baixado.
+    console.error("Falha ao abrir o Chrome para gerar o PDF:", error);
+    throw new HttpError(
+      503,
+      "Nao foi possivel abrir o Chrome para gerar o PDF. Configure PUPPETEER_EXECUTABLE_PATH no backend/.env " +
+        "ou rode `npx puppeteer browsers install chrome`."
+    );
+  }
 
   try {
     const page = await browser.newPage();
