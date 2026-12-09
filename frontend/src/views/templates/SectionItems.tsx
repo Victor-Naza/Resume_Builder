@@ -121,7 +121,7 @@ export const SectionItems = ({ section, sidebar = false }: { section: ResumeSect
       {section.items.map((item) => {
         if (section.type === "summary") {
           return (
-            <article key={item.id}>
+            <article key={item.id} data-pdf-item>
               <p className="whitespace-pre-line break-words">{itemField(item, "text")}</p>
             </article>
           );
@@ -129,7 +129,7 @@ export const SectionItems = ({ section, sidebar = false }: { section: ResumeSect
 
         if (section.type === "experience") {
           return (
-            <article key={item.id}>
+            <article key={item.id} data-pdf-item>
               {renderExperience(item)}
             </article>
           );
@@ -137,7 +137,7 @@ export const SectionItems = ({ section, sidebar = false }: { section: ResumeSect
 
         if (section.type === "education") {
           return (
-            <article key={item.id}>
+            <article key={item.id} data-pdf-item>
               {renderEducation(item)}
             </article>
           );
@@ -148,7 +148,7 @@ export const SectionItems = ({ section, sidebar = false }: { section: ResumeSect
           const skills = splitSkills(raw);
 
           return (
-            <article key={item.id}>
+            <article key={item.id} data-pdf-item>
               {sidebar || skills.length <= 1 ? (
                 <p className="break-words">{raw}</p>
               ) : (
@@ -166,7 +166,7 @@ export const SectionItems = ({ section, sidebar = false }: { section: ResumeSect
 
         if (section.type === "projects") {
           return (
-            <article key={item.id}>
+            <article key={item.id} data-pdf-item>
               {renderProject(item)}
             </article>
           );
@@ -174,7 +174,7 @@ export const SectionItems = ({ section, sidebar = false }: { section: ResumeSect
 
         if (section.type === "certifications") {
           return (
-            <article key={item.id}>
+            <article key={item.id} data-pdf-item>
               {renderCertification(item)}
             </article>
           );
@@ -183,14 +183,14 @@ export const SectionItems = ({ section, sidebar = false }: { section: ResumeSect
         if (section.type === "languages") {
           const label = joinNonEmpty([itemField(item, "language"), itemField(item, "level")], ": ");
           return (
-            <article key={item.id}>
+            <article key={item.id} data-pdf-item>
               <p className="break-words">{label}</p>
             </article>
           );
         }
 
         return (
-          <article key={item.id}>
+          <article key={item.id} data-pdf-item>
             {renderCustom(item)}
           </article>
         );

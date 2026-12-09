@@ -93,7 +93,15 @@ Ainda nao ha envio de e-mail: o link de redefinicao e impresso no terminal da AP
 
 ## Exportacao PDF
 
-Usa Puppeteer. Se o PDF falhar por falta do navegador:
+O PDF e o preview usam o mesmo renderizador: a API abre a rota `/print` do frontend com o Puppeteer,
+injeta o curriculo e imprime a pagina. Por isso o PDF sai com as mesmas quebras de pagina do preview
+(papel A4/Carta, margens e escala ficam em Aparencia > Pagina).
+
+- O frontend precisa estar rodando e acessivel pela API. A API usa `PRINT_URL` e, se ausente, `WEB_URL`
+  (padrao `http://localhost:5173`). Em producao, aponte `PRINT_URL` para o frontend publicado.
+- Se a pagina nao abrir, a exportacao responde 503 com a URL tentada.
+
+Se o PDF falhar por falta do navegador:
 
 ```bash
 npx puppeteer browsers install chrome

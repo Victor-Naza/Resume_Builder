@@ -21,7 +21,7 @@ export const ExecutiveTemplate = ({ resume }: { resume: ResumeDto }) => {
         className="border-b px-6 py-5"
         style={{ borderColor: `${resume.theme.primaryColor}50` }}
       >
-        <div className="grid gap-3 sm:grid-cols-[1.5fr_1fr]">
+        <div className="grid grid-cols-[1.5fr_1fr] gap-3">
           <div>
             <h1 className="text-3xl font-bold break-words">{resume.content.header.fullName}</h1>
             <p className="mt-1 text-base font-semibold break-words" style={{ color: resume.theme.secondaryColor }}>
@@ -29,7 +29,7 @@ export const ExecutiveTemplate = ({ resume }: { resume: ResumeDto }) => {
             </p>
           </div>
 
-          <div className="space-y-1 text-xs break-words sm:text-right">
+          <div className="space-y-1 text-right text-xs break-words">
             {contactValues.map((value) => (
               <p key={value}>{value}</p>
             ))}
@@ -44,7 +44,8 @@ export const ExecutiveTemplate = ({ resume }: { resume: ResumeDto }) => {
             style={{ borderColor: `${resume.theme.primaryColor}35` }}
           >
             {sideSections.map((section) => (
-              <section key={section.id} data-section-id={section.id}>
+              <section key={section.id} data-section-id={section.id}
+        data-page-break={section.pageBreakBefore ? "true" : undefined}>
                 <h2
                   className="mb-2 border-b pb-1 text-xs font-bold uppercase tracking-[0.14em]"
                   style={{ borderColor: `${resume.theme.secondaryColor}40`, color: resume.theme.secondaryColor }}
@@ -60,7 +61,8 @@ export const ExecutiveTemplate = ({ resume }: { resume: ResumeDto }) => {
 
           <main className={sectionGapClass(resume.theme)}>
             {mainSections.map((section) => (
-              <section key={section.id} data-section-id={section.id}>
+              <section key={section.id} data-section-id={section.id}
+        data-page-break={section.pageBreakBefore ? "true" : undefined}>
                 <h2
                   className="mb-2 border-b pb-1 text-xs font-bold uppercase tracking-[0.14em]"
                   style={{ borderColor: `${resume.theme.primaryColor}35`, color: resume.theme.primaryColor }}
@@ -77,7 +79,8 @@ export const ExecutiveTemplate = ({ resume }: { resume: ResumeDto }) => {
       ) : (
         <main className={`p-5 ${sectionGapClass(resume.theme)}`}>
           {mainSections.map((section) => (
-            <section key={section.id} data-section-id={section.id}>
+            <section key={section.id} data-section-id={section.id}
+        data-page-break={section.pageBreakBefore ? "true" : undefined}>
               <h2
                 className="mb-2 border-b pb-1 text-xs font-bold uppercase tracking-[0.14em]"
                 style={{ borderColor: `${resume.theme.primaryColor}35`, color: resume.theme.primaryColor }}

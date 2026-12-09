@@ -22,6 +22,16 @@ export type FontOption = (typeof fontOptions)[number];
 export const spacingOptions = ["compact", "comfortable"] as const;
 export type SpacingOption = (typeof spacingOptions)[number];
 
+export const pageFormatOptions = ["a4", "letter"] as const;
+export type PageFormat = (typeof pageFormatOptions)[number];
+
+/** Espaco livre no rodape de cada pagina e no topo das paginas seguintes. */
+export const pageMarginOptions = ["narrow", "normal", "wide"] as const;
+export type PageMargin = (typeof pageMarginOptions)[number];
+
+export const CONTENT_SCALE_MIN = 0.75;
+export const CONTENT_SCALE_MAX = 1.15;
+
 export interface HeaderContent {
   fullName: string;
   role: string;
@@ -59,6 +69,11 @@ export interface ResumeTheme {
   font: FontOption;
   spacing: SpacingOption;
   fontSizeLevel: "normal" | "large";
+  /** Opcionais: curriculos salvos antes destes campos usam os padroes (A4, normal, 100%). */
+  pageFormat?: PageFormat;
+  pageMargin?: PageMargin;
+  /** Escala de todo o conteudo (1 = 100%); usada para caber em menos paginas. */
+  contentScale?: number;
 }
 
 export interface ResumeVersionSnapshot {
@@ -156,7 +171,10 @@ export const resumeThemeSchema = z.object({
   textColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
   font: z.enum(fontOptions),
   spacing: z.enum(spacingOptions),
-  fontSizeLevel: z.enum(["normal", "large"])
+  fontSizeLevel: z.enum(["normal", "large"]),
+  pageFormat: z.enum(pageFormatOptions).optional(),
+  pageMargin: z.enum(pageMarginOptions).optional(),
+  contentScale: z.number().min(CONTENT_SCALE_MIN).max(CONTENT_SCALE_MAX).optional()
 });
 
 export const createResumeSchema = z.object({
@@ -189,7 +207,10 @@ export const defaultTheme: ResumeTheme = {
   textColor: "#1C1E21",
   font: "sourceSans",
   spacing: "comfortable",
-  fontSizeLevel: "normal"
+  fontSizeLevel: "normal",
+  pageFormat: "a4",
+  pageMargin: "normal",
+  contentScale: 1
 };
 
 const makeItem = (fields: Record<string, string>): SectionItem => ({

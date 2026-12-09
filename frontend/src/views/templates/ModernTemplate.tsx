@@ -32,6 +32,7 @@ export const ModernTemplate = ({ resume }: { resume: ResumeDto }) => {
           <section
             key={section.id}
             data-section-id={section.id}
+        data-page-break={section.pageBreakBefore ? "true" : undefined}
             className="rounded-2xl border-l-4 bg-slate-50 p-3"
             style={{ borderColor: resume.theme.primaryColor }}
           >

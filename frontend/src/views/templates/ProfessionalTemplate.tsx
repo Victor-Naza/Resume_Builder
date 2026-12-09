@@ -30,7 +30,8 @@ export const ProfessionalTemplate = ({ resume }: { resume: ResumeDto }) => {
 
         <div className={`mt-5 ${sectionGapClass(resume.theme)}`}>
           {sideSections.map((section) => (
-            <section key={section.id} data-section-id={section.id}>
+            <section key={section.id} data-section-id={section.id}
+        data-page-break={section.pageBreakBefore ? "true" : undefined}>
               <h2 className="mb-1 border-b border-white/40 pb-1 text-xs font-bold uppercase tracking-[0.15em]">
                 {section.title}
               </h2>
@@ -44,7 +45,8 @@ export const ProfessionalTemplate = ({ resume }: { resume: ResumeDto }) => {
 
       <section className={`p-4 ${sectionGapClass(resume.theme)}`}>
         {mainSections.map((section) => (
-          <section key={section.id} data-section-id={section.id}>
+          <section key={section.id} data-section-id={section.id}
+        data-page-break={section.pageBreakBefore ? "true" : undefined}>
             <h2
               className="mb-1 border-b pb-1 text-xs font-bold uppercase tracking-[0.15em]"
               style={{ borderColor: `${resume.theme.primaryColor}40`, color: resume.theme.primaryColor }}

@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ResumeDto, ResumeSection, ResumeVersionDto, SectionType, UpdateResumeInput } from "@curriculo/shared";
+import {
+  CONTENT_SCALE_MIN,
+  type ResumeDto,
+  type ResumeSection,
+  type ResumeVersionDto,
+  type SectionType,
+  type UpdateResumeInput
+} from "@curriculo/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Link, useParams } from "react-router-dom";
@@ -27,6 +34,7 @@ import { ThemePanel } from "../views/editor/ThemePanel";
 import { VersionsPanel } from "../views/editor/VersionsPanel";
 import { useToast } from "../views/feedback/Toaster";
 import { ResumePreview } from "../views/ResumePreview";
+import { ResumeDocument, type ResumeDocumentHandle } from "../views/document/ResumeDocument";
 
 const downloadBlob = (blob: Blob, fileName: string) => {
   const url = URL.createObjectURL(blob);
@@ -67,6 +75,10 @@ export const EditResumePage = () => {
   const [restoringVersionId, setRestoringVersionId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const loadedId = useRef<string | null>(null);
+  // Documento fora da tela usado pelo painel de aparencia para contar paginas e "ajustar a 1 pagina"
+  // (o preview pode estar oculto no celular).
+  const measureRef = useRef<ResumeDocumentHandle | null>(null);
+  const [measuredPages, setMeasuredPages] = useState<number | undefined>(undefined);
 
   const resumeQuery = useQuery({
     queryKey: ["resume", id],
@@ -299,6 +311,39 @@ export const EditResumePage = () => {
     );
   }
 
+  /** Maior escala (em passos de 1%) com que o curriculo cabe em uma pagina. */
+  const fitToOnePage = () => {
+    const handle = measureRef.current;
+    if (!handle || !draft) {
+      return;
+    }
+
+    const pagesAt = (percent: number) => handle.measure(percent / 100)?.pageCount ?? Number.POSITIVE_INFINITY;
+    let fits = Math.round(CONTENT_SCALE_MIN * 100);
+    let overflows = Math.round((draft.theme.contentScale ?? 1) * 100);
+
+    const pagesAtMin = pagesAt(fits);
+    if (pagesAtMin > 1) {
+      showToast({
+        tone: "error",
+        message: `Mesmo em ${fits}% o currículo ocupa ${pagesAtMin} páginas. Tente margens estreitas, espaçamento compacto ou enxugar o texto.`
+      });
+      return;
+    }
+
+    while (overflows - fits > 1) {
+      const middle = Math.floor((fits + overflows) / 2);
+      if (pagesAt(middle) === 1) {
+        fits = middle;
+      } else {
+        overflows = middle;
+      }
+    }
+
+    updateDraft((resume) => ({ ...resume, theme: { ...resume.theme, contentScale: fits / 100 } }), "discrete");
+    showToast({ message: `Ajustado para 1 página (escala ${fits}%).` });
+  };
+
   // Se a secao aberta deixou de existir (ex.: desfez a criacao), volta para o cabecalho.
   const current: EditorTarget =
     selected.kind === "section" && !sections.some((section) => section.id === selected.id) ? { kind: "header" } : selected;
@@ -329,16 +374,33 @@ export const EditResumePage = () => {
       }
       case "template":
         return (
-          <PanelShell title="Template" description="O conteúdo é mantido ao trocar de template.">
+          <PanelShell title="Template" description="Miniaturas com o seu conteúdo. Nada é perdido ao trocar de template.">
             <TemplateSelector
               compact
+              previewResume={draft}
               value={draft.templateId}
               onChange={(templateId) => updateDraft((resume) => ({ ...resume, templateId }), "discrete")}
             />
           </PanelShell>
         );
       case "appearance":
-        return <ThemePanel theme={draft.theme} onChange={(theme) => updateDraft((resume) => ({ ...resume, theme }))} />;
+        return (
+          <>
+            <ThemePanel
+              theme={draft.theme}
+              onChange={(theme, kind) => updateDraft((resume) => ({ ...resume, theme }), kind)}
+              pageCount={measuredPages}
+              onFitOnePage={fitToOnePage}
+            />
+            <div aria-hidden className="pointer-events-none invisible fixed left-[-10000px] top-0">
+              <ResumeDocument
+                resume={draft}
+                handleRef={measureRef}
+                onLayout={(layout) => setMeasuredPages(layout.pageCount)}
+              />
+            </div>
+          </>
+        );
       case "import":
         return <ImportPanel pending={importMutation.isPending} onImport={(request) => importMutation.mutate(request)} />;
       case "versions":
@@ -427,7 +489,6 @@ export const EditResumePage = () => {
             resume={draft}
             selected={current}
             onSelect={selectTarget}
-            onSectionsReorder={(next) => setSections(() => next, "discrete")}
           />
         </section>
       </div>

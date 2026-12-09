@@ -1,16 +1,25 @@
 import type { ResumeDto } from "@curriculo/shared";
 import puppeteer from "puppeteer";
+import { HttpError } from "../lib/errors.js";
 import { env } from "../lib/env.js";
-import { renderResumeHtml } from "../views/templates/render-html.js";
 import { sanitizeFilename } from "../views/templates/utils.js";
 
 const dateTag = (): string => new Date().toISOString().slice(0, 10);
+
+/** Pagina do frontend que renderiza o curriculo para impressao (mesmo componente do preview). */
+const printUrl = (): string => `${(env.PRINT_URL ?? env.WEB_URL).replace(/\/+$/, "")}/print`;
+
+const RENDER_TIMEOUT_MS = 20_000;
 
 export const buildExportBaseName = (resume: ResumeDto): string => {
   const source = resume.content.header.fullName || resume.title || "Curriculo";
   return `Curriculo_${sanitizeFilename(source)}_${dateTag()}`;
 };
 
+/**
+ * Gera o PDF abrindo a rota /print do frontend: o PDF usa exatamente o mesmo template e a mesma
+ * paginacao do preview. O curriculo e injetado na pagina antes de ela carregar.
+ */
 export const exportPdf = async (resume: ResumeDto): Promise<Buffer> => {
   const launchOptions: Parameters<typeof puppeteer.launch>[0] = {
     headless: true,
@@ -21,29 +30,29 @@ export const exportPdf = async (resume: ResumeDto): Promise<Buffer> => {
     launchOptions.executablePath = env.PUPPETEER_EXECUTABLE_PATH.trim();
   }
 
-  const browser = await puppeteer.launch({
-    ...launchOptions
-  });
+  const browser = await puppeteer.launch(launchOptions);
 
   try {
     const page = await browser.newPage();
-    await page.setContent(renderResumeHtml(resume), { waitUntil: "load" });
-    // Puppeteer 26 nao aceita mais "networkidle0" em setContent: espera as webfonts explicitamente.
-    await page.evaluate("document.fonts.ready");
-    return Buffer.from(
-      await page.pdf({
-        format: "A4",
-        printBackground: true,
-        margin: {
-          top: "0",
-          right: "0",
-          bottom: "0",
-          left: "0"
-        }
-      })
-    );
+    await page.evaluateOnNewDocument((data: ResumeDto) => {
+      (window as unknown as { __RESUME_PRINT__: ResumeDto }).__RESUME_PRINT__ = data;
+    }, resume);
+
+    const url = printUrl();
+    try {
+      await page.goto(url, { waitUntil: "load", timeout: RENDER_TIMEOUT_MS });
+    } catch {
+      throw new HttpError(503, `Nao foi possivel abrir ${url} para gerar o PDF. O frontend esta rodando? (PRINT_URL/WEB_URL)`);
+    }
+
+    try {
+      await page.waitForFunction("window.__RESUME_PRINT_READY__ === true", { timeout: RENDER_TIMEOUT_MS });
+    } catch {
+      throw new HttpError(503, "A pagina de impressao nao terminou de renderizar o curriculo");
+    }
+
+    return Buffer.from(await page.pdf({ printBackground: true, preferCSSPageSize: true }));
   } finally {
     await browser.close();
   }
 };
-

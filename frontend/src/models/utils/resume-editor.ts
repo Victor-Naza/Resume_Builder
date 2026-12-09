@@ -1,31 +1,39 @@
 import type { ResumeSection, SectionType, TemplateId, SectionItem } from "@curriculo/shared";
 import { normalizeSectionTitle } from "@curriculo/shared";
 
-export const templateOptions: Array<{ id: TemplateId; label: string; description: string }> = [
+/**
+ * `ats`: uma coluna e leitura linear, o formato que os sistemas de triagem (ATS) extraem com menos erros.
+ */
+export const templateOptions: Array<{ id: TemplateId; label: string; description: string; ats: boolean }> = [
   {
     id: "minimal",
     label: "Minimalista",
-    description: "Uma coluna limpa e foco em conteúdo."
+    description: "Uma coluna limpa e foco em conteúdo.",
+    ats: true
   },
   {
     id: "modern",
     label: "Moderno",
-    description: "Cabeçalho forte e blocos destacados."
+    description: "Cabeçalho forte e blocos destacados.",
+    ats: true
   },
   {
     id: "professional",
     label: "Profissional",
-    description: "Duas colunas com informações laterais."
+    description: "Duas colunas com informações laterais.",
+    ats: false
   },
   {
     id: "executive",
     label: "Executivo",
-    description: "Visual corporativo com leitura objetiva."
+    description: "Visual corporativo com leitura objetiva.",
+    ats: false
   },
   {
     id: "creative",
     label: "Criativo",
-    description: "Layout com destaque visual e blocos em estilo portfolio."
+    description: "Layout com destaque visual e blocos em estilo portfolio.",
+    ats: false
   }
 ];
 

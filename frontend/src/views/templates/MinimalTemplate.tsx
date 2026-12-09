@@ -26,7 +26,8 @@ export const MinimalTemplate = ({ resume }: { resume: ResumeDto }) => {
 
       <div className={`mt-4 ${sectionGapClass(resume.theme)}`}>
         {resume.content.sections.map((section) => (
-          <section key={section.id} data-section-id={section.id}>
+          <section key={section.id} data-section-id={section.id}
+        data-page-break={section.pageBreakBefore ? "true" : undefined}>
             <h2
               className="mb-2 text-sm font-bold uppercase tracking-[0.15em]"
               style={{ color: resume.theme.secondaryColor }}

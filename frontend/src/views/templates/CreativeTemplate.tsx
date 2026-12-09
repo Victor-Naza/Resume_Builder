@@ -74,30 +74,26 @@ export const CreativeTemplate = ({ resume }: { resume: ResumeDto }) => {
     resume.content.header.github
   ].filter(Boolean);
 
-  const renderCard = (section: ResumeSection | null, align: "left" | "right") => {
-    if (!section) {
-      return <div className="min-h-[1px]" />;
-    }
+  // Colunas independentes (estilo mural): cada coluna pagina sozinha, entao o PDF quebra igual ao preview.
+  const leftSections = rows.flatMap((row) => (row.left ? [row.left] : []));
+  const rightSections = rows.flatMap((row) => (row.right ? [row.right] : []));
 
-    return (
-      <section
-        key={section.id}
-        data-section-id={section.id}
-        className={`rounded-2xl border bg-slate-50 p-3 ${align === "right" ? "mt-4" : ""}`}
-        style={{ borderColor: `${resume.theme.primaryColor}40` }}
-      >
-        <h2
-          className="mb-2 text-xs font-bold uppercase tracking-[0.12em]"
-          style={{ color: resume.theme.secondaryColor }}
-        >
-          {section.title}
-        </h2>
-        <div className="text-sm">
-          <SectionItems section={section} />
-        </div>
-      </section>
-    );
-  };
+  const renderCard = (section: ResumeSection) => (
+    <section
+      key={section.id}
+      data-section-id={section.id}
+      data-page-break={section.pageBreakBefore ? "true" : undefined}
+      className="rounded-2xl border bg-slate-50 p-3"
+      style={{ borderColor: `${resume.theme.primaryColor}40` }}
+    >
+      <h2 className="mb-2 text-xs font-bold uppercase tracking-[0.12em]" style={{ color: resume.theme.secondaryColor }}>
+        {section.title}
+      </h2>
+      <div className="text-sm">
+        <SectionItems section={section} />
+      </div>
+    </section>
+  );
 
   return (
     <article className="h-full bg-white" style={baseThemeStyle(resume.theme)}>
@@ -120,13 +116,9 @@ export const CreativeTemplate = ({ resume }: { resume: ResumeDto }) => {
         </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-3 p-4">
-        {rows.map((row, index) => (
-          <div className="contents" key={`creative-row-${index}`}>
-            {renderCard(row.left, "left")}
-            {renderCard(row.right, "right")}
-          </div>
-        ))}
+      <div className="grid grid-cols-2 items-start gap-3 p-4">
+        <div className="space-y-3">{leftSections.map(renderCard)}</div>
+        <div className="mt-4 space-y-3">{rightSections.map(renderCard)}</div>
       </div>
     </article>
   );
