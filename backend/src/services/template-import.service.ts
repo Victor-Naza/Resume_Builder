@@ -43,6 +43,10 @@ const promptOutputShape = `{
     "email": "string",
     "phone": "string",
     "location": "string",
+    "birthDate": "string",
+    "nationality": "string",
+    "driverLicense": "string",
+    "maritalStatus": "string",
     "website": "string",
     "linkedIn": "string",
     "github": "string"
@@ -90,7 +94,8 @@ Regras:
 - Nao resuma nem reescreva em excesso: mantenha o texto original sempre que legivel.
 - Sempre inclua header e sections.
 - Preencha contatos principais no header.
-- So crie secao de contato se houver dados adicionais que nao cabem no header (ex.: data de nascimento, nacionalidade, estado civil).
+- Data de nascimento, nacionalidade, CNH (so a categoria, ex.: "A e B") e estado civil vao no header (birthDate, nationality, driverLicense, maritalStatus), nao em secao.
+- So crie secao de contato se houver outros dados que nao cabem no header.
 - Para cada section.type, use estes campos:
   - summary: text
   - experience: role, company, startDate, endDate, location, description
@@ -327,6 +332,10 @@ const normalizeHeader = (rawHeader: unknown, fallback: HeaderContent): HeaderCon
     neighborhood: fallback.neighborhood ?? "",
     city: fallback.city ?? "",
     state: fallback.state ?? "",
+    birthDate: toSafeText(source.birthDate, 40) || (fallback.birthDate ?? ""),
+    nationality: toSafeText(source.nationality, 60) || (fallback.nationality ?? ""),
+    driverLicense: toSafeText(source.driverLicense, 40) || (fallback.driverLicense ?? ""),
+    maritalStatus: toSafeText(source.maritalStatus, 40) || (fallback.maritalStatus ?? ""),
     website: toSafeText(source.website, 160) || fallback.website,
     linkedIn: toSafeText(source.linkedIn ?? source.linkedin, 160) || fallback.linkedIn,
     github: toSafeText(source.github, 160) || fallback.github
@@ -509,8 +518,8 @@ const removeHeaderContactDuplicates = (
   header: HeaderContent
 ): ResumeSection[] => {
   const headerValues = new Set(
-    [header.email, header.phone, header.location, header.website, header.linkedIn, header.github]
-      .map((value) => compactComparableValue(value))
+    [header.email, header.phone, header.location, header.birthDate, header.nationality, header.driverLicense, header.maritalStatus, header.website, header.linkedIn, header.github]
+      .map((value) => compactComparableValue(value ?? ""))
       .filter((value) => value.length > 0)
   );
 

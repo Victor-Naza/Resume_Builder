@@ -31,6 +31,41 @@ export const isSidebarSection = (section: ResumeSection): boolean => {
   return sidebarCustomTitleHints.some((hint) => titleToken.includes(hint));
 };
 
+const BULLET_PREFIX = /^\s*[•\-*–▪■]\s*/;
+
+/** Marcador quadrado pequeno (cor do texto), alinhado a primeira linha. */
+export const SquareBullet = () => (
+  <span aria-hidden className="mt-[0.6em] h-[0.34em] w-[0.34em] shrink-0 bg-current opacity-70" />
+);
+
+/**
+ * Descricao do item. Com `bullets`, linhas que comecam com marcador (•, -, *) viram topicos com marcador
+ * quadrado; as demais continuam como paragrafo. Sem marcadores, o texto fica como foi digitado.
+ */
+const Description = ({ text, bullets }: { text: string; bullets: boolean }) => {
+  const lines = text.split("\n").filter((line) => line.trim());
+  if (!bullets || !lines.some((line) => BULLET_PREFIX.test(line))) {
+    return <p className="mt-1 whitespace-pre-line break-words">{text}</p>;
+  }
+
+  return (
+    <div className="mt-1 space-y-0.5">
+      {lines.map((line, index) =>
+        BULLET_PREFIX.test(line) ? (
+          <p key={index} className="flex gap-2 break-words">
+            <SquareBullet />
+            <span className="min-w-0">{line.replace(BULLET_PREFIX, "")}</span>
+          </p>
+        ) : (
+          <p key={index} className="break-words">
+            {line.trim()}
+          </p>
+        )
+      )}
+    </div>
+  );
+};
+
 /** Titulo do item com o periodo alinhado a direita (templates classicos). */
 const TitleWithPeriod = ({ title, period }: { title: string; period: string }) => (
   <div className="flex items-baseline justify-between gap-3">
@@ -39,7 +74,7 @@ const TitleWithPeriod = ({ title, period }: { title: string; period: string }) =
   </div>
 );
 
-const renderExperience = (item: SectionItem, datesRight: boolean): JSX.Element => {
+const renderExperience = (item: SectionItem, datesRight: boolean, bullets: boolean): JSX.Element => {
   const title = joinNonEmpty([itemField(item, "role"), itemField(item, "company")], " - ");
   const period = joinNonEmpty([itemField(item, "startDate"), itemField(item, "endDate")], " - ");
   const meta = datesRight ? itemField(item, "location") : joinNonEmpty([period, itemField(item, "location")], " | ");
@@ -53,12 +88,12 @@ const renderExperience = (item: SectionItem, datesRight: boolean): JSX.Element =
         title && <p className="font-semibold break-words">{title}</p>
       )}
       {meta && <p className="text-[0.92em] opacity-80 break-words">{meta}</p>}
-      {description && <p className="mt-1 whitespace-pre-line break-words">{description}</p>}
+      {description && <Description text={description} bullets={bullets} />}
     </>
   );
 };
 
-const renderEducation = (item: SectionItem, datesRight: boolean): JSX.Element => {
+const renderEducation = (item: SectionItem, datesRight: boolean, bullets: boolean): JSX.Element => {
   const degree = itemField(item, "degree");
   const period = joinNonEmpty([itemField(item, "startDate"), itemField(item, "endDate")], " - ");
   const meta = datesRight ? itemField(item, "institution") : joinNonEmpty([itemField(item, "institution"), period], " | ");
@@ -72,12 +107,12 @@ const renderEducation = (item: SectionItem, datesRight: boolean): JSX.Element =>
         degree && <p className="font-semibold break-words">{degree}</p>
       )}
       {meta && <p className="text-[0.92em] opacity-80 break-words">{meta}</p>}
-      {description && <p className="mt-1 whitespace-pre-line break-words">{description}</p>}
+      {description && <Description text={description} bullets={bullets} />}
     </>
   );
 };
 
-const renderProject = (item: SectionItem): JSX.Element => {
+const renderProject = (item: SectionItem, bullets: boolean): JSX.Element => {
   const name = itemField(item, "name");
   const link = itemField(item, "link");
   const description = itemField(item, "description");
@@ -95,7 +130,7 @@ const renderProject = (item: SectionItem): JSX.Element => {
           {link}
         </a>
       )}
-      {description && <p className="mt-1 whitespace-pre-line break-words">{description}</p>}
+      {description && <Description text={description} bullets={bullets} />}
     </>
   );
 };
@@ -138,7 +173,9 @@ interface SectionItemsProps {
   /** Periodo na mesma linha do titulo, alinhado a direita. */
   datesRight?: boolean;
   /** Habilidades como etiquetas (padrao) ou separadas por "·" (visual mais sobrio). */
-  skillStyle?: "chips" | "inline";
+  skillStyle?: "chips" | "inline" | "list";
+  /** Linhas da descricao que comecam com marcador viram topicos com marcador quadrado. */
+  descriptionBullets?: boolean;
   /** Classe de cada item (ex.: marcador da linha do tempo). */
   itemClassName?: string;
   /** Espaco entre itens. */
@@ -150,6 +187,7 @@ export const SectionItems = ({
   sidebar = false,
   datesRight = false,
   skillStyle = "chips",
+  descriptionBullets = false,
   itemClassName,
   gapClassName
 }: SectionItemsProps) => {
@@ -167,7 +205,7 @@ export const SectionItems = ({
         if (section.type === "experience") {
           return (
             <article key={item.id} data-pdf-item className={itemClassName}>
-              {renderExperience(item, datesRight)}
+              {renderExperience(item, datesRight, descriptionBullets)}
             </article>
           );
         }
@@ -175,7 +213,7 @@ export const SectionItems = ({
         if (section.type === "education") {
           return (
             <article key={item.id} data-pdf-item className={itemClassName}>
-              {renderEducation(item, datesRight)}
+              {renderEducation(item, datesRight, descriptionBullets)}
             </article>
           );
         }
@@ -186,7 +224,16 @@ export const SectionItems = ({
 
           return (
             <article key={item.id} data-pdf-item>
-              {sidebar || skills.length <= 1 ? (
+              {skillStyle === "list" && !sidebar ? (
+                <div className="space-y-0.5">
+                  {(skills.length ? skills : [raw]).map((skill) => (
+                    <p key={skill} className="flex gap-2 break-words">
+                      <SquareBullet />
+                      <span className="min-w-0">{skill}</span>
+                    </p>
+                  ))}
+                </div>
+              ) : sidebar || skills.length <= 1 ? (
                 <p className="break-words">{raw}</p>
               ) : skillStyle === "inline" ? (
                 <p className="break-words">{skills.join(" · ")}</p>
@@ -206,7 +253,7 @@ export const SectionItems = ({
         if (section.type === "projects") {
           return (
             <article key={item.id} data-pdf-item>
-              {renderProject(item)}
+              {renderProject(item, descriptionBullets)}
             </article>
           );
         }

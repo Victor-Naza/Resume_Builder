@@ -1,6 +1,6 @@
 import type { ResumeDto, ResumeSection } from "@curriculo/shared";
 import { SectionItems } from "./SectionItems";
-import { baseThemeStyle } from "./template-utils";
+import { baseThemeStyle, contactValues as contactValuesOf } from "./template-utils";
 
 interface CreativeRow {
   left: ResumeSection | null;
@@ -65,14 +65,7 @@ const buildCreativeRows = (sections: ResumeSection[]): CreativeRow[] => {
 
 export const CreativeTemplate = ({ resume }: { resume: ResumeDto }) => {
   const rows = buildCreativeRows(resume.content.sections);
-  const contactValues = [
-    resume.content.header.email,
-    resume.content.header.phone,
-    resume.content.header.location,
-    resume.content.header.website,
-    resume.content.header.linkedIn,
-    resume.content.header.github
-  ].filter(Boolean);
+  const contactValues = contactValuesOf(resume.content.header);
 
   // Colunas independentes (estilo mural): cada coluna pagina sozinha, entao o PDF quebra igual ao preview.
   const leftSections = rows.flatMap((row) => (row.left ? [row.left] : []));

@@ -9,7 +9,7 @@ import { analyzeTemplateWithAI, getConfiguredProviders, type TemplateImportFile 
 const MAX_PASTED_TEXT = 18_000;
 
 const emptyContent = (): ResumeContent => ({
-  header: { fullName: "", role: "", email: "", phone: "", location: "", street: "", neighborhood: "", city: "", state: "", website: "", linkedIn: "", github: "" },
+  header: { fullName: "", role: "", email: "", phone: "", location: "", street: "", neighborhood: "", city: "", state: "", birthDate: "", nationality: "", driverLicense: "", maritalStatus: "", website: "", linkedIn: "", github: "" },
   sections: []
 });
 

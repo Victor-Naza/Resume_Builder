@@ -1,4 +1,4 @@
-import type { FontOption, HeaderContent, ResumeTheme } from "@curriculo/shared";
+import { personalDetails, type FontOption, type HeaderContent, type ResumeTheme } from "@curriculo/shared";
 
 export const fontFamilyMap: Record<FontOption, string> = {
   sourceSans: "'Source Sans 3', sans-serif",
@@ -23,7 +23,15 @@ export const displaySerif = "'Playfair Display', 'Merriweather', serif";
 
 /** Contatos preenchidos, na ordem do cabecalho. */
 export const contactValues = (header: HeaderContent): string[] =>
-  [header.email, header.phone, header.location, header.website, header.linkedIn, header.github].filter(Boolean);
+  [
+    header.email,
+    header.phone,
+    header.location,
+    ...personalDetails(header).map((detail) => detail.text),
+    header.website,
+    header.linkedIn,
+    header.github
+  ].filter(Boolean);
 
 /** Iniciais do nome (ate 2 letras), para o monograma. */
 export const initialsOf = (fullName: string): string => {

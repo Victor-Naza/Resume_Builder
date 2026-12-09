@@ -1,19 +1,12 @@
 import type { ResumeDto } from "@curriculo/shared";
 import { isSidebarSection, SectionItems } from "./SectionItems";
-import { baseThemeStyle, sectionGapClass } from "./template-utils";
+import { baseThemeStyle, sectionGapClass, contactValues as contactValuesOf } from "./template-utils";
 
 export const ExecutiveTemplate = ({ resume }: { resume: ResumeDto }) => {
   const sideSections = resume.content.sections.filter(isSidebarSection);
   const mainSections = resume.content.sections.filter((section) => !isSidebarSection(section));
   const hasSidebar = sideSections.length > 0;
-  const contactValues = [
-    resume.content.header.email,
-    resume.content.header.phone,
-    resume.content.header.location,
-    resume.content.header.website,
-    resume.content.header.linkedIn,
-    resume.content.header.github
-  ].filter(Boolean);
+  const contactValues = contactValuesOf(resume.content.header);
 
   return (
     <article className="h-full bg-white" style={baseThemeStyle(resume.theme)}>

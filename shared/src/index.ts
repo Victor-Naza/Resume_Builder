@@ -10,7 +10,8 @@ export const templateIds = [
   "elegant",
   "compact",
   "timeline",
-  "contemporary"
+  "contemporary",
+  "sidebar"
 ] as const;
 export type TemplateId = (typeof templateIds)[number];
 
@@ -56,6 +57,12 @@ export interface HeaderContent {
   city: string;
   /** Sigla da UF. */
   state: string;
+  /** Dados pessoais opcionais, comuns em curriculos brasileiros. */
+  birthDate: string;
+  nationality: string;
+  /** Categoria da CNH (ex.: "B", "A e B"). */
+  driverLicense: string;
+  maritalStatus: string;
   website: string;
   linkedIn: string;
   github: string;
@@ -241,6 +248,10 @@ export const headerContentSchema = z.object({
   neighborhood: z.string().default(""),
   city: z.string().default(""),
   state: z.string().default(""),
+  birthDate: z.string().default(""),
+  nationality: z.string().default(""),
+  driverLicense: z.string().default(""),
+  maritalStatus: z.string().default(""),
   website: z.string().default(""),
   linkedIn: z.string().default(""),
   github: z.string().default("")
@@ -329,6 +340,10 @@ export const buildDefaultResumeContent = (): ResumeContent => ({
     neighborhood: "",
     city: "",
     state: "",
+    birthDate: "",
+    nationality: "",
+    driverLicense: "",
+    maritalStatus: "",
     website: "",
     linkedIn: "linkedin.com/in/seuperfil",
     github: "github.com/seuusuario"
@@ -624,8 +639,26 @@ export const locationPartsOf = (header: HeaderContent): LocationParts => {
   return formatLocation(saved) === header.location.trim() ? saved : parseLocation(header.location);
 };
 
+/** Dados pessoais preenchidos, com rotulo quando o valor sozinho fica ambiguo ("B" -> "CNH B"). */
+export const personalDetails = (header: HeaderContent): Array<{ key: "birthDate" | "nationality" | "driverLicense" | "maritalStatus"; label: string; value: string; text: string }> => {
+  const birthDate = (header.birthDate ?? "").trim();
+  const nationality = (header.nationality ?? "").trim();
+  const driverLicense = (header.driverLicense ?? "").trim();
+  const maritalStatus = (header.maritalStatus ?? "").trim();
+  const details = [
+    { key: "birthDate" as const, label: "Data de nascimento", value: birthDate, text: `Nascimento: ${birthDate}` },
+    { key: "nationality" as const, label: "Nacionalidade", value: nationality, text: nationality },
+    { key: "driverLicense" as const, label: "CNH", value: driverLicense, text: /cnh/i.test(driverLicense) ? driverLicense : `CNH ${driverLicense}` },
+    { key: "maritalStatus" as const, label: "Estado civil", value: maritalStatus, text: maritalStatus }
+  ];
+  return details.filter((detail) => detail.value);
+};
+
 export const headerContactLine = (header: HeaderContent): string =>
-  joinFilled([header.email, header.phone, header.location, header.website, header.linkedIn, header.github].map((value) => value.trim()), " | ");
+  joinFilled(
+    [header.email, header.phone, header.location, ...personalDetails(header).map((detail) => detail.text), header.website, header.linkedIn, header.github].map((value) => value.trim()),
+    " | "
+  );
 
 export const resumeToPlainText = (content: ResumeContent): string => {
   const lines: string[] = [content.header.fullName.trim(), content.header.role.trim(), headerContactLine(content.header)].filter(Boolean);

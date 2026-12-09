@@ -20,6 +20,10 @@ export const headerFieldLabels: Record<HeaderDisplayField, string> = {
   email: "E-mail",
   phone: "Telefone",
   location: "Localização",
+  birthDate: "Nascimento",
+  nationality: "Nacionalidade",
+  driverLicense: "CNH",
+  maritalStatus: "Estado civil",
   website: "Site",
   linkedIn: "LinkedIn",
   github: "GitHub"

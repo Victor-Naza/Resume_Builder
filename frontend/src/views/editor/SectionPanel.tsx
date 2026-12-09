@@ -309,10 +309,12 @@ export const SectionPanel = ({ section, index, total, onChange, onMove, onRemove
                               <Input
                                 value={item.fields[field.key] ?? ""}
                                 rows={field.multiline ? 4 : undefined}
+                                placeholder={field.placeholder}
                                 onChange={(event) => updateItem(item.id, { ...item.fields, [field.key]: event.target.value })}
                                 className={inputClass}
                               />
                             </label>
+                            {field.hint ? <p className="mt-1 text-xs text-ink/55">{field.hint}</p> : null}
                             {rewriteKind ? (
                               <AiRewrite
                                 text={item.fields[field.key] ?? ""}

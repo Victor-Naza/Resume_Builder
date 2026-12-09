@@ -116,9 +116,12 @@ PUPPETEER_EXECUTABLE_PATH="C:\\Program Files\\Google\\Chrome\\Application\\chrom
 
 ## Templates e sugestoes prontas
 
-Sao 10 templates. Os 7 de uma coluna sao marcados como amigaveis a ATS e a galeria tem um filtro para eles:
-Minimalista, Classico, Moderno, Elegante, Compacto, Linha do tempo e Contemporaneo. Profissional, Executivo
-e Criativo usam duas colunas. Para incluir um template, adicione o id em `templateIds` (`shared/src/index.ts`),
+Sao 11 templates. Os 7 de uma coluna sao marcados como amigaveis a ATS e a galeria tem um filtro para eles:
+Minimalista, Classico, Moderno, Elegante, Compacto, Linha do tempo e Contemporaneo. Lateral, Profissional,
+Executivo e Criativo usam duas colunas.
+
+O cabecalho tem endereco separado (cidade, UF, bairro, rua) e dados pessoais opcionais (nascimento,
+nacionalidade, CNH, estado civil). Os campos vazios nao aparecem no curriculo. Para incluir um template, adicione o id em `templateIds` (`shared/src/index.ts`),
 o componente em `frontend/src/views/templates/`, o `case` em `ResumeTemplate.tsx` e a entrada em
 `templateOptions` (`resume-editor.ts`). O campo `ats` da entrada tambem define o aviso de colunas da checagem ATS.
 

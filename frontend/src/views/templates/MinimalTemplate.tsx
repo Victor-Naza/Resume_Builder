@@ -1,5 +1,5 @@
 import type { ResumeDto } from "@curriculo/shared";
-import { baseThemeStyle, sectionGapClass } from "./template-utils";
+import { baseThemeStyle, sectionGapClass, contactValues } from "./template-utils";
 import { SectionItems } from "./SectionItems";
 
 export const MinimalTemplate = ({ resume }: { resume: ResumeDto }) => {
@@ -11,15 +11,7 @@ export const MinimalTemplate = ({ resume }: { resume: ResumeDto }) => {
           {resume.content.header.role}
         </p>
         <p className="mt-2 text-xs text-black/70 break-words">
-          {[
-            resume.content.header.email,
-            resume.content.header.phone,
-            resume.content.header.location,
-            resume.content.header.website,
-            resume.content.header.linkedIn,
-            resume.content.header.github
-          ]
-            .filter(Boolean)
+          {contactValues(resume.content.header)
             .join(" | ")}
         </p>
       </header>

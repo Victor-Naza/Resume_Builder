@@ -13,13 +13,34 @@ interface HeaderEditorProps {
   onChange: (header: HeaderContent) => void;
 }
 
-type TextField = { key: keyof HeaderContent; label: string; type?: string; placeholder?: string; wide?: boolean };
+type TextField = {
+  key: keyof HeaderContent;
+  label: string;
+  type?: string;
+  placeholder?: string;
+  wide?: boolean;
+  /** Sugestoes em lista (datalist): ajudam a preencher, mas aceitam qualquer texto. */
+  options?: string[];
+  inputMode?: "numeric" | "text";
+};
 
 const contactFields: TextField[] = [
-  { key: "fullName", label: "Nome completo", wide: true },
-  { key: "role", label: "Cargo desejado", wide: true },
-  { key: "email", label: "E-mail", type: "email" },
-  { key: "phone", label: "Telefone", type: "tel" }
+  { key: "fullName", label: "Nome completo", placeholder: "Ex.: Maria Oliveira Santos", wide: true },
+  { key: "role", label: "Cargo desejado", placeholder: "Ex.: Assistente administrativo(a)", wide: true },
+  { key: "email", label: "E-mail", type: "email", placeholder: "Ex.: maria.santos@email.com" },
+  { key: "phone", label: "Telefone", type: "tel", placeholder: "Ex.: (85) 99999-0000" }
+];
+
+const personalFields: TextField[] = [
+  { key: "birthDate", label: "Data de nascimento", placeholder: "Ex.: 15/04/1998", inputMode: "numeric" },
+  { key: "nationality", label: "Nacionalidade", placeholder: "Ex.: Brasileira", options: ["Brasileira", "Brasileiro"] },
+  { key: "driverLicense", label: "CNH (categoria)", placeholder: "Ex.: B", options: ["A", "B", "A e B", "C", "D", "E"] },
+  {
+    key: "maritalStatus",
+    label: "Estado civil",
+    placeholder: "Ex.: Solteiro(a)",
+    options: ["Solteiro(a)", "Casado(a)", "União estável", "Divorciado(a)", "Viúvo(a)"]
+  }
 ];
 
 const linkFields: TextField[] = [
@@ -49,11 +70,20 @@ export const HeaderEditor = ({ header, onChange }: HeaderEditorProps) => {
       {field.label}
       <input
         type={field.type ?? "text"}
-        value={header[field.key]}
+        value={header[field.key] ?? ""}
         placeholder={field.placeholder}
+        inputMode={field.inputMode}
+        list={field.options ? `header-${field.key}-options` : undefined}
         onChange={(event) => onChange({ ...header, [field.key]: event.target.value })}
         className={inputClass}
       />
+      {field.options ? (
+        <datalist id={`header-${field.key}-options`}>
+          {field.options.map((option) => (
+            <option key={option} value={option} />
+          ))}
+        </datalist>
+      ) : null}
     </label>
   );
 
@@ -104,6 +134,14 @@ export const HeaderEditor = ({ header, onChange }: HeaderEditorProps) => {
             No currículo: <span className="font-medium text-ink/80">{display}</span>
           </p>
         ) : null}
+      </fieldset>
+
+      <fieldset className="mt-6">
+        <legend className="text-sm font-semibold text-ink">Dados pessoais (opcional)</legend>
+        <p className="mt-0.5 text-xs text-ink/55">
+          Muitas empresas não pedem esses dados. Preencha só se a vaga pedir; os vazios não aparecem no currículo.
+        </p>
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">{personalFields.map(renderField)}</div>
       </fieldset>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">{linkFields.map(renderField)}</div>

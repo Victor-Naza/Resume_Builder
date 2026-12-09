@@ -1,5 +1,5 @@
 import type { ResumeDto } from "@curriculo/shared";
-import { baseThemeStyle, sectionGapClass } from "./template-utils";
+import { baseThemeStyle, sectionGapClass, contactValues } from "./template-utils";
 import { isSidebarSection, SectionItems } from "./SectionItems";
 
 export const ProfessionalTemplate = ({ resume }: { resume: ResumeDto }) => {
@@ -13,15 +13,7 @@ export const ProfessionalTemplate = ({ resume }: { resume: ResumeDto }) => {
           <h1 className="text-2xl font-bold leading-tight break-words">{resume.content.header.fullName}</h1>
           <p className="mt-1 text-base break-words">{resume.content.header.role}</p>
           <div className="mt-3 space-y-1 text-xs break-words">
-            {[
-              resume.content.header.email,
-              resume.content.header.phone,
-              resume.content.header.location,
-              resume.content.header.website,
-              resume.content.header.linkedIn,
-              resume.content.header.github
-            ]
-              .filter(Boolean)
+            {contactValues(resume.content.header)
               .map((value) => (
                 <p key={value}>{value}</p>
               ))}

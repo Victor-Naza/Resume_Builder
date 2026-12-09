@@ -8,6 +8,7 @@ import { ExecutiveTemplate } from "./ExecutiveTemplate";
 import { MinimalTemplate } from "./MinimalTemplate";
 import { ModernTemplate } from "./ModernTemplate";
 import { ProfessionalTemplate } from "./ProfessionalTemplate";
+import { SidebarTemplate } from "./SidebarTemplate";
 import { TimelineTemplate } from "./TimelineTemplate";
 
 /** Renderiza o template escolhido no curriculo. Unica fonte do visual (preview, miniaturas e PDF). */
@@ -31,6 +32,8 @@ export const ResumeTemplate = ({ resume }: { resume: ResumeDto }) => {
       return <TimelineTemplate resume={resume} />;
     case "contemporary":
       return <ContemporaryTemplate resume={resume} />;
+    case "sidebar":
+      return <SidebarTemplate resume={resume} />;
     default:
       return <CreativeTemplate resume={resume} />;
   }

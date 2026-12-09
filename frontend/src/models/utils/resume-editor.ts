@@ -49,6 +49,12 @@ export const templateOptions: Array<{ id: TemplateId; label: string; description
     ats: true
   },
   {
+    id: "sidebar",
+    label: "Lateral",
+    description: "Contato e resumo numa coluna colorida; seções com ícones ao longo de uma linha.",
+    ats: false
+  },
+  {
     id: "professional",
     label: "Profissional",
     description: "Duas colunas com informações laterais.",
@@ -83,39 +89,73 @@ export interface FieldConfig {
   key: string;
   label: string;
   multiline?: boolean;
+  /** Exemplo de preenchimento, mostrado com o campo vazio. */
+  placeholder?: string;
+  /** Dica curta abaixo do campo. */
+  hint?: string;
 }
 
+const BULLET_HINT = "Um tópico por linha, começando com • ou -. Comece com um verbo: atendi, organizei, criei.";
+
 const defaultFieldConfigMap: Record<SectionType, FieldConfig[]> = {
-  summary: [{ key: "text", label: "Texto", multiline: true }],
+  summary: [
+    {
+      key: "text",
+      label: "Texto",
+      multiline: true,
+      placeholder: "Ex.: Em busca da primeira oportunidade na área administrativa.\nFacilidade para aprender e trabalhar em equipe.",
+      hint: "2 a 4 frases sobre você e o que procura. Uma por linha vira tópico em alguns modelos."
+    }
+  ],
   experience: [
-    { key: "role", label: "Cargo" },
-    { key: "company", label: "Empresa" },
-    { key: "startDate", label: "Início" },
-    { key: "endDate", label: "Fim" },
-    { key: "location", label: "Local" },
-    { key: "description", label: "Descrição", multiline: true }
+    { key: "role", label: "Cargo", placeholder: "Ex.: Auxiliar administrativo" },
+    { key: "company", label: "Empresa", placeholder: "Ex.: Mercado Bom Preço" },
+    { key: "startDate", label: "Início", placeholder: "Ex.: 03/2022" },
+    { key: "endDate", label: "Fim", placeholder: "Ex.: 12/2023 ou Atual" },
+    { key: "location", label: "Local", placeholder: "Ex.: Fortaleza - CE" },
+    {
+      key: "description",
+      label: "Descrição",
+      multiline: true,
+      placeholder: "• Atendi clientes no balcão e por telefone\n• Organizei o estoque e os pedidos da semana",
+      hint: BULLET_HINT
+    }
   ],
   education: [
-    { key: "degree", label: "Curso/Título" },
-    { key: "institution", label: "Instituição" },
-    { key: "startDate", label: "Início" },
-    { key: "endDate", label: "Fim" },
-    { key: "description", label: "Descrição", multiline: true }
+    { key: "degree", label: "Curso/Título", placeholder: "Ex.: Técnico em Administração" },
+    { key: "institution", label: "Instituição", placeholder: "Ex.: Escola Técnica Estadual" },
+    { key: "startDate", label: "Início", placeholder: "Ex.: 2021" },
+    { key: "endDate", label: "Fim", placeholder: "Ex.: 2023 ou Cursando" },
+    { key: "description", label: "Descrição", multiline: true, placeholder: "Ex.: Trabalho de conclusão sobre controle de estoque" }
   ],
-  skills: [{ key: "name", label: "Habilidades (separadas por vírgula)", multiline: true }],
+  skills: [
+    {
+      key: "name",
+      label: "Habilidades (separadas por vírgula)",
+      multiline: true,
+      placeholder: "Ex.: Excel - Intermediário, Atendimento ao cliente, Inglês básico",
+      hint: "Separe por vírgula. Se quiser, indique o nível: Excel - Intermediário."
+    }
+  ],
   projects: [
-    { key: "name", label: "Projeto" },
-    { key: "link", label: "Link" },
-    { key: "description", label: "Descrição", multiline: true }
+    { key: "name", label: "Projeto", placeholder: "Ex.: Site para uma ONG de adoção de animais" },
+    { key: "link", label: "Link", placeholder: "Ex.: github.com/seuusuario/projeto" },
+    {
+      key: "description",
+      label: "Descrição",
+      multiline: true,
+      placeholder: "• Objetivo: facilitar a adoção de animais pela internet\n• Tecnologias: HTML, CSS e JavaScript",
+      hint: "Conte o objetivo, o que você fez e as ferramentas usadas. Um tópico por linha."
+    }
   ],
   certifications: [
-    { key: "name", label: "Certificação" },
-    { key: "issuer", label: "Emissor" },
-    { key: "year", label: "Ano" }
+    { key: "name", label: "Certificação", placeholder: "Ex.: Excel Básico" },
+    { key: "issuer", label: "Emissor", placeholder: "Ex.: Senac" },
+    { key: "year", label: "Ano", placeholder: "Ex.: 2024" }
   ],
   languages: [
-    { key: "language", label: "Idioma" },
-    { key: "level", label: "Nível" }
+    { key: "language", label: "Idioma", placeholder: "Ex.: Inglês" },
+    { key: "level", label: "Nível", placeholder: "Ex.: Básico, Intermediário ou Fluente" }
   ],
   custom: [{ key: "titulo", label: "Campo", multiline: false }]
 };
