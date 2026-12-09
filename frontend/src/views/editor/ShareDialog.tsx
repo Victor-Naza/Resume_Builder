@@ -67,10 +67,10 @@ const SharePasswordSection = ({ resumeId, share, onChange }: SharePasswordSectio
   const error = validation ?? (save.error ? errorText(save.error) : remove.error ? errorText(remove.error) : null);
 
   return (
-    <div className="rounded-xl border border-black/10 p-3">
+    <div className="rounded-xl border border-ink/10 p-3">
       {share.passwordProtected ? (
         <p className="flex items-center gap-1.5 text-sm font-semibold text-ink" data-testid="share-password-status">
-          <LockClosedIcon className="h-4 w-4 text-teal" aria-hidden />
+          <LockClosedIcon className="h-4 w-4 text-accent" aria-hidden />
           Protegido por senha
         </p>
       ) : (
@@ -99,12 +99,12 @@ const SharePasswordSection = ({ resumeId, share, onChange }: SharePasswordSectio
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               aria-invalid={Boolean(error) || undefined}
-              className="min-w-0 flex-1 rounded-lg border border-black/15 px-3 py-2 text-sm text-ink focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/30"
+              className="min-w-0 flex-1 rounded-lg border border-ink/15 px-3 py-2 text-sm text-ink focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/30"
             />
             <button
               type="button"
               onClick={() => setVisible((current) => !current)}
-              className="rounded-lg border border-black/15 px-3 py-2 text-xs font-semibold text-ink/70"
+              className="rounded-lg border border-ink/15 px-3 py-2 text-xs font-semibold text-ink/70"
             >
               {visible ? "Ocultar" : "Mostrar"}
             </button>
@@ -125,7 +125,7 @@ const SharePasswordSection = ({ resumeId, share, onChange }: SharePasswordSectio
         </form>
       ) : (
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-          <button type="button" onClick={() => setEditing(true)} className="font-semibold text-teal">
+          <button type="button" onClick={() => setEditing(true)} className="font-semibold text-accent">
             {share.passwordProtected ? "Trocar senha" : "Exigir senha"}
           </button>
           {share.passwordProtected ? (
@@ -188,7 +188,7 @@ export const ShareDialog = ({ resumeId, open, onClose }: ShareDialogProps) => {
     <Dialog open={open} onClose={close} className="relative z-50">
       <div className="fixed inset-0 bg-black/40" aria-hidden />
       <div className="fixed inset-0 grid place-items-center p-4">
-        <DialogPanel className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
+        <DialogPanel className="w-full max-w-md rounded-2xl bg-surface p-5 shadow-2xl">
           <div className="flex items-start justify-between gap-3">
             <DialogTitle className="font-heading text-lg font-bold text-ink">Compartilhar por link</DialogTitle>
             <button type="button" onClick={close} aria-label="Fechar" className={iconButtonClass}>
@@ -222,7 +222,7 @@ export const ShareDialog = ({ resumeId, open, onClose }: ShareDialogProps) => {
                   value={url}
                   aria-label="Link público"
                   onFocus={(event) => event.target.select()}
-                  className="min-w-0 flex-1 rounded-lg border border-black/15 bg-slate-50 px-3 py-2 font-mono text-xs text-ink"
+                  className="min-w-0 flex-1 rounded-lg border border-ink/15 bg-subtle px-3 py-2 font-mono text-xs text-ink"
                 />
                 <button type="button" onClick={() => void copy()} className="rounded-lg bg-teal px-3 py-2 text-sm font-semibold text-white">
                   {copied ? "Copiado" : "Copiar"}
@@ -232,7 +232,7 @@ export const ShareDialog = ({ resumeId, open, onClose }: ShareDialogProps) => {
                 <span data-testid="share-views">
                   {share.views} {share.views === 1 ? "visualização" : "visualizações"}
                 </span>
-                <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-teal">
+                <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-accent">
                   Abrir <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" aria-hidden />
                 </a>
                 {confirmingDisable ? (

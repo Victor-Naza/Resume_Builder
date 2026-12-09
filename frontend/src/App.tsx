@@ -10,6 +10,7 @@ import { PrintPage } from "./controllers/PrintPage";
 import { PublicResumePage } from "./controllers/PublicResumePage";
 import { RegisterPage } from "./controllers/RegisterPage";
 import { ResetPasswordPage } from "./controllers/ResetPasswordPage";
+import { TrashPage } from "./controllers/TrashPage";
 
 export const App = () => {
   return (
@@ -24,6 +25,7 @@ export const App = () => {
       <Route element={<ProtectedLayout />}>
         <Route path="/app" element={<AppShell />}>
           <Route index element={<DashboardPage />} />
+          <Route path="trash" element={<TrashPage />} />
           <Route path="resumes/new" element={<NewResumePage />} />
           <Route path="resumes/:id/edit" element={<EditResumePage />} />
         </Route>

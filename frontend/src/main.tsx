@@ -4,8 +4,11 @@ import { BrowserRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./App";
 import { AuthProvider } from "./models/context/auth-context";
+import { initThemeMode } from "./models/theme-mode";
 import { ToastProvider } from "./views/feedback/Toaster";
 import "./styles.css";
+
+initThemeMode();
 
 const queryClient = new QueryClient({
   defaultOptions: {

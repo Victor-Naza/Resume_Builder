@@ -145,7 +145,7 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
       <div
         ref={sheetRef}
         onClick={onClick}
-        className={["resume-sheet relative bg-white", mode === "thumbnail" ? "overflow-hidden" : "", className ?? ""].join(" ")}
+        className={["resume-sheet theme-light relative bg-white", mode === "thumbnail" ? "overflow-hidden" : "", className ?? ""].join(" ")}
         style={{ width, height: totalHeight }}
       >
         <div ref={contentRef} style={{ width: width / scale, height: totalHeight / scale, zoom: scale }}>
@@ -160,7 +160,7 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
               className="resume-page-gap pointer-events-none absolute -left-8 -right-8 flex items-center justify-end"
               style={{ top: (index + 1) * height - PAGE_GAP / 2, height: PAGE_GAP }}
             >
-              <span className="mr-10 text-[10px] font-semibold uppercase tracking-[0.08em] text-ink/40">
+              <span className="mr-10 text-[10px] font-semibold uppercase tracking-[0.08em] text-[rgb(var(--c-gap-ink)/0.45)]">
                 Página {index + 2}
               </span>
             </div>

@@ -63,7 +63,7 @@ export const JobMatchPanel = ({ resume, onAddSkill }: JobMatchPanelProps) => {
 
       {result && result.terms.length > 0 ? (
         <div className="mt-5 space-y-5">
-          <div className="rounded-2xl border border-black/10 bg-white p-4">
+          <div className="rounded-2xl border border-ink/10 bg-surface p-4">
             <ScoreBar score={result.score} label="Compatibilidade com a vaga" />
             <p className="mt-2 text-xs text-ink/60">
               {present.length} de {result.terms.length} termos encontrados. Termos que se repetem na vaga ou parecem tecnologias pesam mais.
@@ -86,7 +86,7 @@ export const JobMatchPanel = ({ resume, onAddSkill }: JobMatchPanelProps) => {
                       onClick={() => onAddSkill(term.label)}
                       title="Adicionar às habilidades"
                       aria-label={`Adicionar ${term.label} às habilidades`}
-                      className="inline-flex items-center gap-1 rounded-full border border-dashed border-ink/30 bg-white px-2.5 py-1 text-xs font-semibold text-ink/80 transition hover:border-teal hover:text-teal"
+                      className="inline-flex items-center gap-1 rounded-full border border-dashed border-ink/30 bg-surface px-2.5 py-1 text-xs font-semibold text-ink/80 transition hover:border-teal hover:text-accent"
                     >
                       <PlusIcon className="h-3 w-3" aria-hidden />
                       {term.label}

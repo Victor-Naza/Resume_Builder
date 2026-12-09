@@ -10,6 +10,8 @@ export interface ResumeRecord {
   theme: unknown;
   createdAt: Date;
   updatedAt: Date;
+  /** Preenchido quando o curriculo esta na lixeira. */
+  deletedAt: Date | null;
 }
 
 export interface ResumeVersionRecord {
@@ -29,6 +31,7 @@ interface ResumeRow {
   theme: string;
   created_at: string;
   updated_at: string;
+  deleted_at: string | null;
 }
 
 interface ResumeVersionRow {
@@ -39,7 +42,7 @@ interface ResumeVersionRow {
   created_at: string;
 }
 
-const resumeColumns = "id, user_id, title, template_id, content, theme, created_at, updated_at";
+const resumeColumns = "id, user_id, title, template_id, content, theme, created_at, updated_at, deleted_at";
 const versionColumns = "id, resume_id, name, snapshot, created_at";
 
 const toResumeRecord = (row: ResumeRow): ResumeRecord => ({
@@ -50,7 +53,8 @@ const toResumeRecord = (row: ResumeRow): ResumeRecord => ({
   content: JSON.parse(row.content),
   theme: JSON.parse(row.theme),
   createdAt: new Date(row.created_at),
-  updatedAt: new Date(row.updated_at)
+  updatedAt: new Date(row.updated_at),
+  deletedAt: row.deleted_at ? new Date(row.deleted_at) : null
 });
 
 const toResumeVersionRecord = (row: ResumeVersionRow): ResumeVersionRecord => ({
@@ -66,9 +70,30 @@ const findResumeRowById = (resumeId: string): ResumeRow | null =>
 
 export const listResumesByUser = async (userId: string): Promise<ResumeRecord[]> => {
   return queryAll<ResumeRow>(
-    `SELECT ${resumeColumns} FROM resumes WHERE user_id = ? ORDER BY updated_at DESC`,
+    `SELECT ${resumeColumns} FROM resumes WHERE user_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC`,
     userId
   ).map(toResumeRecord);
+};
+
+export const listTrashedResumesByUser = async (userId: string): Promise<ResumeRecord[]> => {
+  return queryAll<ResumeRow>(
+    `SELECT ${resumeColumns} FROM resumes WHERE user_id = ? AND deleted_at IS NOT NULL ORDER BY deleted_at DESC`,
+    userId
+  ).map(toResumeRecord);
+};
+
+/** Move para a lixeira (null restaura). Nao mexe em updated_at: "editado ha" continua valendo. */
+export const setResumeDeletedAt = async (resumeId: string, deletedAt: string | null): Promise<void> => {
+  execute("UPDATE resumes SET deleted_at = ? WHERE id = ?", deletedAt, resumeId);
+};
+
+/** Apaga de vez o que esta na lixeira ha mais tempo que o limite. */
+export const purgeTrashedResumes = async (userId: string, deletedBeforeIso: string): Promise<void> => {
+  execute("DELETE FROM resumes WHERE user_id = ? AND deleted_at IS NOT NULL AND deleted_at < ?", userId, deletedBeforeIso);
+};
+
+export const emptyTrashByUser = async (userId: string): Promise<void> => {
+  execute("DELETE FROM resumes WHERE user_id = ? AND deleted_at IS NOT NULL", userId);
 };
 
 export const createResumeRecord = async (input: {
@@ -87,11 +112,12 @@ export const createResumeRecord = async (input: {
     content: JSON.stringify(input.content),
     theme: JSON.stringify(input.theme),
     created_at: now,
-    updated_at: now
+    updated_at: now,
+    deleted_at: null
   };
 
   execute(
-    `INSERT INTO resumes (${resumeColumns}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO resumes (${resumeColumns}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     row.id,
     row.user_id,
     row.title,
@@ -99,18 +125,22 @@ export const createResumeRecord = async (input: {
     row.content,
     row.theme,
     row.created_at,
-    row.updated_at
+    row.updated_at,
+    row.deleted_at
   );
 
   return toResumeRecord(row);
 };
 
+/** Por padrao ignora o que esta na lixeira. */
 export const findResumeByIdAndUser = async (
   resumeId: string,
-  userId: string
+  userId: string,
+  options: { trashed?: boolean } = {}
 ): Promise<ResumeRecord | null> => {
   const row = queryOne<ResumeRow>(
-    `SELECT ${resumeColumns} FROM resumes WHERE id = ? AND user_id = ?`,
+    `SELECT ${resumeColumns} FROM resumes
+      WHERE id = ? AND user_id = ? AND deleted_at IS ${options.trashed ? "NOT NULL" : "NULL"}`,
     resumeId,
     userId
   );
@@ -283,7 +313,7 @@ export const findResumeByShareToken = async (token: string): Promise<ResumeRecor
   const row = queryOne<ResumeRow>(
     `SELECT ${resumeColumns.split(", ").map((column) => `r.${column}`).join(", ")}
        FROM resume_shares s JOIN resumes r ON r.id = s.resume_id
-      WHERE s.token = ?`,
+      WHERE s.token = ? AND r.deleted_at IS NULL`,
     token
   );
   return row ? toResumeRecord(row) : null;

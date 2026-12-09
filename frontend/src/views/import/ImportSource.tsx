@@ -42,7 +42,7 @@ export const ImportSource = ({ pending, onSubmit, initialMode = "file", submitLa
 
   return (
     <div className="space-y-4">
-      <div role="tablist" aria-label="Origem" className="inline-flex rounded-lg bg-black/5 p-0.5">
+      <div role="tablist" aria-label="Origem" className="inline-flex rounded-lg bg-ink/5 p-0.5">
         {(["file", "text"] as const).map((value) => (
           <button
             key={value}
@@ -50,7 +50,7 @@ export const ImportSource = ({ pending, onSubmit, initialMode = "file", submitLa
             role="tab"
             aria-selected={mode === value}
             onClick={() => setMode(value)}
-            className={clsx("rounded-md px-3 py-1.5 text-sm font-semibold transition", mode === value ? "bg-white text-ink shadow-sm" : "text-ink/60")}
+            className={clsx("rounded-md px-3 py-1.5 text-sm font-semibold transition", mode === value ? "bg-surface text-ink shadow-sm" : "text-ink/60")}
           >
             {value === "file" ? "Arquivo" : "Colar texto"}
           </button>
@@ -70,7 +70,7 @@ export const ImportSource = ({ pending, onSubmit, initialMode = "file", submitLa
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex w-full flex-col items-center gap-1 rounded-xl border border-dashed border-black/20 px-4 py-6 text-sm transition hover:border-teal"
+            className="flex w-full flex-col items-center gap-1 rounded-xl border border-dashed border-ink/20 px-4 py-6 text-sm transition hover:border-teal"
           >
             <DocumentArrowUpIcon className="h-6 w-6 text-ink/40" />
             <span className="font-semibold text-ink">{file ? file.name : "Selecionar arquivo"}</span>
@@ -97,21 +97,21 @@ export const ImportSource = ({ pending, onSubmit, initialMode = "file", submitLa
           <span className={fieldLabelClass}>Modelo de IA</span>
           <Listbox value={provider} onChange={setProvider}>
             <div className="relative">
-              <ListboxButton className="relative w-full cursor-default rounded-full border border-black/15 bg-white py-2 pl-4 pr-10 text-left text-sm transition-all focus:outline-none focus:ring-2 focus:ring-teal/50">
+              <ListboxButton className="relative w-full cursor-default rounded-full border border-ink/15 bg-surface py-2 pl-4 pr-10 text-left text-sm transition-all focus:outline-none focus:ring-2 focus:ring-teal/50">
                 <span className="block truncate">
                   {providerLabels[provider]} · {configured.find((item) => item.id === provider)?.model}
                 </span>
                 <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                  <ChevronDownIcon className="h-5 w-5 text-gray-400" aria-hidden="true" />
+                  <ChevronDownIcon className="h-5 w-5 text-ink/40" aria-hidden="true" />
                 </span>
               </ListboxButton>
               <Transition as={Fragment} leave="transition ease-in duration-100" leaveFrom="opacity-100" leaveTo="opacity-0">
-                <ListboxOptions className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-2xl bg-white py-1 text-sm shadow-xl ring-1 ring-black/5 focus:outline-none">
+                <ListboxOptions className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-2xl bg-surface py-1 text-sm shadow-xl ring-1 ring-ink/5 focus:outline-none">
                   {configured.map((option) => (
                     <ListboxOption
                       key={option.id}
                       value={option.id}
-                      className={({ focus }) => `relative cursor-default select-none py-2 pl-10 pr-4 ${focus ? "bg-teal/10 text-teal-900" : "text-ink"}`}
+                      className={({ focus }) => `relative cursor-default select-none py-2 pl-10 pr-4 ${focus ? "bg-teal/10 text-accent" : "text-ink"}`}
                     >
                       {({ selected }) => (
                         <>
@@ -119,7 +119,7 @@ export const ImportSource = ({ pending, onSubmit, initialMode = "file", submitLa
                             {providerLabels[option.id]} · {option.model}
                           </span>
                           {selected ? (
-                            <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-teal-600">
+                            <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-accent">
                               <CheckIcon className="h-5 w-5" aria-hidden="true" />
                             </span>
                           ) : null}
@@ -146,7 +146,7 @@ export const ImportSource = ({ pending, onSubmit, initialMode = "file", submitLa
         type="button"
         onClick={() => onSubmit({ file: mode === "file" ? file ?? undefined : undefined, text: mode === "text" ? text : undefined, provider })}
         disabled={pending || !ready}
-        className="w-full rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-ink/90 disabled:opacity-50"
+        className="w-full rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-surface transition hover:bg-ink/90 disabled:opacity-50"
       >
         {pending ? (isJson ? "Lendo…" : "Analisando com IA…") : submitLabel}
       </button>

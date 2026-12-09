@@ -43,7 +43,7 @@ export const LoginPage = () => {
             type="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            className="mt-1 w-full rounded-xl border border-black/10 px-3 py-2"
+            className="mt-1 w-full rounded-xl border border-ink/10 px-3 py-2"
             required
           />
         </label>
@@ -54,7 +54,7 @@ export const LoginPage = () => {
             type="password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            className="mt-1 w-full rounded-xl border border-black/10 px-3 py-2"
+            className="mt-1 w-full rounded-xl border border-ink/10 px-3 py-2"
             required
           />
         </label>
@@ -69,7 +69,7 @@ export const LoginPage = () => {
           {loading ? "Entrando..." : "Entrar"}
         </button>
 
-        <Link to="/forgot-password" className="block text-center text-sm font-semibold text-teal">
+        <Link to="/forgot-password" className="block text-center text-sm font-semibold text-accent">
           Esqueci minha senha
         </Link>
       </form>

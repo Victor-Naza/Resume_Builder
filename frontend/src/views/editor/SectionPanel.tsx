@@ -74,13 +74,13 @@ const CustomFields = ({
   return (
     <div className="space-y-3">
       {entries.map(([key, value]) => (
-        <div key={key} className="rounded-lg border border-black/10 p-2">
+        <div key={key} className="rounded-lg border border-ink/10 p-2">
           <div className="flex items-center gap-2">
             <input
               defaultValue={key}
               aria-label="Nome do campo"
               onBlur={(event) => renameKey(key, event.target.value.trim())}
-              className="min-w-0 flex-1 rounded-md px-1 py-0.5 text-xs font-semibold text-ink/70 hover:bg-black/5 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal/20"
+              className="min-w-0 flex-1 rounded-md px-1 py-0.5 text-xs font-semibold text-ink/70 hover:bg-ink/5 focus:bg-surface focus:outline-none focus:ring-2 focus:ring-teal/20"
             />
             <button
               type="button"
@@ -111,7 +111,7 @@ const CustomFields = ({
           }
           onFieldsChange({ ...item.fields, [`campo_${index}`]: "" }, "discrete");
         }}
-        className="flex items-center gap-1 text-xs font-semibold text-teal hover:underline"
+        className="flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
       >
         <PlusIcon className="h-4 w-4" />
         Novo campo
@@ -158,7 +158,7 @@ export const SectionPanel = ({ section, index, total, onChange, onMove, onRemove
           onChange={(event) => onChange({ ...section, title: event.target.value })}
           aria-label="Título da seção"
           placeholder="Título da seção"
-          className="-ml-2 w-full rounded-lg px-2 py-1 font-heading text-xl font-bold text-ink hover:bg-black/5 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal/20"
+          className="-ml-2 w-full rounded-lg px-2 py-1 font-heading text-xl font-bold text-ink hover:bg-ink/5 focus:bg-surface focus:outline-none focus:ring-2 focus:ring-teal/20"
         />
       }
       actions={
@@ -180,7 +180,7 @@ export const SectionPanel = ({ section, index, total, onChange, onMove, onRemove
           const open = openIds.has(item.id);
 
           return (
-            <li key={item.id} className="rounded-xl border border-black/10 bg-white">
+            <li key={item.id} className="rounded-xl border border-ink/10 bg-surface">
               <div className="flex items-center gap-1 pl-3 pr-1.5">
                 <button
                   type="button"
@@ -224,7 +224,7 @@ export const SectionPanel = ({ section, index, total, onChange, onMove, onRemove
               </div>
 
               {open && (
-                <div className="border-t border-black/5 px-3 pb-3 pt-2">
+                <div className="border-t border-ink/5 px-3 pb-3 pt-2">
                   {section.type === "custom" ? (
                     <CustomFields item={item} onFieldsChange={(fields, kind) => updateItem(item.id, fields, kind)} />
                   ) : (
@@ -269,13 +269,13 @@ export const SectionPanel = ({ section, index, total, onChange, onMove, onRemove
       <button
         type="button"
         onClick={addItem}
-        className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-black/20 py-2.5 text-sm font-semibold text-ink/70 transition hover:border-teal hover:text-teal"
+        className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-ink/20 py-2.5 text-sm font-semibold text-ink/70 transition hover:border-teal hover:text-accent"
       >
         <PlusIcon className="h-4 w-4" />
         Adicionar item
       </button>
 
-      <fieldset className="mt-8 space-y-3 rounded-xl bg-black/[0.03] p-4">
+      <fieldset className="mt-8 space-y-3 rounded-xl bg-ink/[0.03] p-4">
         <legend className="sr-only">Layout no PDF</legend>
         <p className="text-xs font-semibold uppercase tracking-[0.08em] text-ink/50">Layout no PDF</p>
         <label className="flex items-center gap-2 text-sm text-ink/80">
@@ -283,7 +283,7 @@ export const SectionPanel = ({ section, index, total, onChange, onMove, onRemove
             type="checkbox"
             checked={Boolean(section.pageBreakBefore)}
             onChange={(event) => onChange({ ...section, pageBreakBefore: event.target.checked }, "discrete")}
-            className="h-4 w-4 rounded border-black/30 text-teal focus:ring-teal/30"
+            className="h-4 w-4 rounded border-ink/30 text-accent focus:ring-teal/30"
           />
           Começar esta seção em uma nova página
         </label>

@@ -9,6 +9,10 @@ import {
   createResumeController,
   createVersionController,
   deleteResumeController,
+  deleteResumePermanentlyController,
+  emptyTrashController,
+  listTrashController,
+  restoreResumeController,
   disableShareController,
   enableShareController,
   exportDocxController,
@@ -30,10 +34,15 @@ const router = Router();
 router.use(requireAuth);
 
 router.get("/", listResumesController);
+// Lixeira: antes de "/:id" para "trash" nao ser lido como id.
+router.get("/trash", listTrashController);
+router.delete("/trash", emptyTrashController);
 router.post("/", validateBody(createResumeSchema), createResumeController);
 router.get("/:id", getResumeController);
 router.put("/:id", validateBody(updateResumeSchema), updateResumeController);
 router.delete("/:id", deleteResumeController);
+router.post("/:id/restore", restoreResumeController);
+router.delete("/:id/permanent", deleteResumePermanentlyController);
 router.post("/:id/duplicate", duplicateResumeController);
 router.get("/:id/versions", listVersionsController);
 router.post("/:id/versions", validateBody(createVersionSchema), createVersionController);

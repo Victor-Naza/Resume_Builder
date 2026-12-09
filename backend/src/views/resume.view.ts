@@ -22,7 +22,8 @@ export const toResumeDto = (resume: ResumeRecord): ResumeDto => ({
   content: fromJson<ResumeContent>(resume.content),
   theme: fromJson<ResumeTheme>(resume.theme),
   createdAt: resume.createdAt.toISOString(),
-  updatedAt: resume.updatedAt.toISOString()
+  updatedAt: resume.updatedAt.toISOString(),
+  deletedAt: resume.deletedAt ? resume.deletedAt.toISOString() : null
 });
 
 export const toResumeShareDto = (share: ResumeShareRecord): ResumeShareDto => ({

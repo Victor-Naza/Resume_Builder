@@ -1,47 +1,8 @@
-import { memo, useEffect, useRef, useState } from "react";
 import type { ResumeDto, TemplateId } from "@curriculo/shared";
 import { CheckBadgeIcon } from "@heroicons/react/16/solid";
 import clsx from "clsx";
 import { templateOptions } from "../../models/utils/resume-editor";
-import { ResumeDocument } from "../document/ResumeDocument";
-import { resolvePageSettings } from "../document/page-settings";
-
-/** Primeira pagina do curriculo no template indicado, reduzida para caber na largura do cartao. */
-const TemplateThumbnail = memo(({ resume, templateId }: { resume: ResumeDto; templateId: TemplateId }) => {
-  const frameRef = useRef<HTMLDivElement | null>(null);
-  const [frameWidth, setFrameWidth] = useState(0);
-  const page = resolvePageSettings(resume.theme);
-
-  useEffect(() => {
-    const node = frameRef.current;
-    if (!node) {
-      return;
-    }
-
-    const observer = new ResizeObserver(([entry]) => setFrameWidth(entry.contentRect.width));
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-
-  const zoom = frameWidth / page.width;
-
-  return (
-    <div
-      ref={frameRef}
-      aria-hidden
-      className="pointer-events-none relative w-full overflow-hidden rounded-lg border border-black/10 bg-white"
-      style={{ aspectRatio: `${page.width} / ${page.height}` }}
-    >
-      {frameWidth > 0 ? (
-        <div className="absolute left-0 top-0 origin-top-left" style={{ transform: `scale(${zoom})` }}>
-          <ResumeDocument resume={{ ...resume, templateId }} mode="thumbnail" />
-        </div>
-      ) : null}
-    </div>
-  );
-});
-
-TemplateThumbnail.displayName = "TemplateThumbnail";
+import { ResumeThumbnail } from "../document/ResumeThumbnail";
 
 export const AtsBadge = () => (
   <span
@@ -82,10 +43,10 @@ export const TemplateSelector = ({ value, onChange, previewResume, compact }: Te
             aria-label={template.ats ? `${template.label} (amigável a ATS)` : template.label}
             className={clsx(
               "group flex min-w-0 flex-col gap-2 rounded-2xl border p-2 text-left transition",
-              active ? "border-teal bg-teal/10 shadow-glow" : "border-black/10 bg-white hover:border-teal/40"
+              active ? "border-teal bg-teal/10 shadow-glow" : "border-ink/10 bg-surface hover:border-teal/40"
             )}
           >
-            <TemplateThumbnail resume={previewResume} templateId={template.id} />
+            <ResumeThumbnail resume={previewResume} templateId={template.id} className="rounded-lg border border-ink/10" />
             <span className="block px-1 pb-1">
               <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
                 <span className="break-words font-heading text-sm font-bold text-ink">{template.label}</span>

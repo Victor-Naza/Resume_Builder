@@ -1,5 +1,14 @@
-import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { ArrowRightStartOnRectangleIcon, TrashIcon } from "@heroicons/react/20/solid";
+import clsx from "clsx";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../models/context/auth-context";
+import { ThemeMenu } from "./ThemeMenu";
+
+const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+  clsx(
+    "flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold transition",
+    isActive ? "bg-ink/5 text-ink" : "text-ink/60 hover:bg-ink/5 hover:text-ink"
+  );
 
 export const AppShell = () => {
   const { user, logout } = useAuth();
@@ -18,18 +27,30 @@ export const AppShell = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-mint via-cream to-white text-ink font-body">
-      <header className="border-b border-teal/20 bg-white/70 backdrop-blur-md">
-        <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-4">
-          <Link to="/app" className="font-heading text-xl font-bold tracking-tight text-ink">
+    <div className="min-h-screen bg-canvas font-body text-ink">
+      <header className="border-b border-ink/10 bg-surface">
+        <div className="mx-auto flex w-full max-w-7xl items-center gap-4 px-5 py-3">
+          <Link to="/app" className="font-heading text-lg font-bold tracking-tight text-ink">
             Gerador de Currículo
           </Link>
-          <div className="flex items-center gap-4">
-            <span className="hidden text-sm text-ink/70 md:inline">{user?.email}</span>
+          <nav aria-label="Principal" className="flex items-center gap-1">
+            <NavLink to="/app" end className={navLinkClass}>
+              Currículos
+            </NavLink>
+            <NavLink to="/app/trash" className={navLinkClass}>
+              <TrashIcon className="h-4 w-4" aria-hidden />
+              Lixeira
+            </NavLink>
+          </nav>
+          <div className="ml-auto flex items-center gap-1">
+            <span className="mr-2 hidden text-sm text-ink/60 md:inline">{user?.email}</span>
+            <ThemeMenu />
             <button
+              type="button"
               onClick={handleLogout}
-              className="rounded-full border border-coral px-4 py-2 text-sm font-semibold text-coral transition hover:bg-coral hover:text-white"
+              className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-ink/70 transition hover:bg-ink/5 hover:text-ink"
             >
+              <ArrowRightStartOnRectangleIcon className="h-4 w-4" aria-hidden />
               Sair
             </button>
           </div>
@@ -41,4 +62,3 @@ export const AppShell = () => {
     </div>
   );
 };
-

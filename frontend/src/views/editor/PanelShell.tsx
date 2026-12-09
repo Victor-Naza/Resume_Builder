@@ -21,6 +21,6 @@ export const PanelShell = ({ title, description, actions, children }: PanelShell
 
 export const fieldLabelClass = "block text-xs font-semibold text-ink/70";
 export const inputClass =
-  "mt-1 w-full rounded-lg border border-black/15 bg-white px-3 py-2 text-sm font-normal text-ink transition placeholder:text-ink/35 focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/20";
+  "mt-1 w-full rounded-lg border border-ink/15 bg-surface px-3 py-2 text-sm font-normal text-ink transition placeholder:text-ink/35 focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/20";
 export const iconButtonClass =
-  "rounded-lg p-1.5 text-ink/55 transition hover:bg-black/5 hover:text-ink disabled:pointer-events-none disabled:opacity-30";
+  "rounded-lg p-1.5 text-ink/55 transition hover:bg-ink/5 hover:text-ink disabled:pointer-events-none disabled:opacity-30";

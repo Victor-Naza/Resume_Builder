@@ -63,7 +63,7 @@ export const AiRewrite = ({ text, kind, context, resumeId, onAccept }: AiRewrite
         onClick={() => setOpen(true)}
         disabled={!text.trim()}
         title={text.trim() ? undefined : "Escreva algo primeiro"}
-        className="mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-teal transition hover:bg-teal/10 disabled:opacity-40"
+        className="mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-accent transition hover:bg-teal/10 disabled:opacity-40"
       >
         <SparklesIcon className="h-3.5 w-3.5" aria-hidden />
         Melhorar com IA
@@ -89,7 +89,7 @@ export const AiRewrite = ({ text, kind, context, resumeId, onAccept }: AiRewrite
               onClick={() => setGoal(option.id)}
               className={clsx(
                 "rounded-full border px-2.5 py-1 text-xs font-semibold transition disabled:opacity-40",
-                goal === option.id ? "border-teal bg-teal text-white" : "border-black/15 bg-white text-ink/75"
+                goal === option.id ? "border-teal bg-teal text-white" : "border-ink/15 bg-surface text-ink/75"
               )}
             >
               {option.label}
@@ -100,7 +100,7 @@ export const AiRewrite = ({ text, kind, context, resumeId, onAccept }: AiRewrite
           type="button"
           onClick={() => mutation.mutate()}
           disabled={mutation.isPending}
-          className="ml-auto inline-flex items-center gap-1 rounded-full bg-ink px-3 py-1 text-xs font-semibold text-white disabled:opacity-50"
+          className="ml-auto inline-flex items-center gap-1 rounded-full bg-ink px-3 py-1 text-xs font-semibold text-surface disabled:opacity-50"
         >
           <SparklesIcon className="h-3.5 w-3.5" aria-hidden />
           {mutation.isPending ? "Gerando…" : suggestion ? "Gerar outra" : "Gerar sugestão"}
@@ -117,7 +117,7 @@ export const AiRewrite = ({ text, kind, context, resumeId, onAccept }: AiRewrite
 
       {suggestion && !stale ? (
         <div className="mt-3">
-          <p className="whitespace-pre-wrap rounded-lg bg-white p-2.5 text-sm leading-relaxed text-ink" data-testid="ai-diff">
+          <p className="whitespace-pre-wrap rounded-lg bg-surface p-2.5 text-sm leading-relaxed text-ink" data-testid="ai-diff">
             {diffWords(suggestion.source, suggestion.text).map((part, index) =>
               part.type === "same" ? (
                 <span key={index}>{part.text}</span>
@@ -148,7 +148,7 @@ export const AiRewrite = ({ text, kind, context, resumeId, onAccept }: AiRewrite
             >
               Aceitar
             </button>
-            <button type="button" onClick={close} className="rounded-lg border border-black/15 bg-white px-3 py-1.5 text-xs font-semibold text-ink">
+            <button type="button" onClick={close} className="rounded-lg border border-ink/15 bg-surface px-3 py-1.5 text-xs font-semibold text-ink">
               Rejeitar
             </button>
           </div>

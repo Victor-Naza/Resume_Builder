@@ -51,7 +51,7 @@ const toolItems: Array<{ target: EditorTarget; label: string; icon: Icon }> = [
 const itemClass = (active: boolean) =>
   clsx(
     "flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm transition",
-    active ? "bg-teal/10 font-semibold text-teal" : "text-ink/80 hover:bg-black/5"
+    active ? "bg-teal/10 font-semibold text-accent" : "text-ink/80 hover:bg-ink/5"
   );
 
 const GroupLabel = ({ children }: { children: string }) => (
@@ -77,7 +77,7 @@ const SortableSectionItem = ({
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={clsx("group flex items-center", isDragging && "relative z-10 rounded-lg bg-white shadow-md")}
+      className={clsx("group flex items-center", isDragging && "relative z-10 rounded-lg bg-surface shadow-md")}
     >
       <button type="button" onClick={onSelect} className={itemClass(active)} aria-current={active ? "true" : undefined}>
         <span className="truncate">{section.title || "Sem título"}</span>
@@ -100,7 +100,7 @@ const AddSectionMenu = ({ onAdd, compact }: { onAdd: (type: SectionType) => void
   <Menu as="div" className="relative">
     <MenuButton
       className={clsx(
-        "flex items-center gap-1.5 rounded-lg text-sm font-semibold text-teal transition hover:bg-teal/10",
+        "flex items-center gap-1.5 rounded-lg text-sm font-semibold text-accent transition hover:bg-teal/10",
         compact ? "whitespace-nowrap px-3 py-1.5" : "w-full px-2.5 py-1.5"
       )}
     >
@@ -109,7 +109,7 @@ const AddSectionMenu = ({ onAdd, compact }: { onAdd: (type: SectionType) => void
     </MenuButton>
     <MenuItems
       anchor="bottom start"
-      className="z-50 mt-1 w-56 rounded-xl bg-white p-1 text-sm shadow-xl ring-1 ring-black/5 focus:outline-none"
+      className="z-50 mt-1 w-56 rounded-xl bg-surface p-1 text-sm shadow-xl ring-1 ring-ink/5 focus:outline-none"
     >
       {sectionTypeOptions.map((option) => (
         <MenuItem key={option.type}>
@@ -155,8 +155,8 @@ export const EditorNav = ({ sections, selected, onSelect, onAddSection, onReorde
         className={clsx(
           "whitespace-nowrap rounded-full border px-3 py-1.5 text-sm transition",
           isSameTarget(selected, target)
-            ? "border-teal bg-teal/10 font-semibold text-teal"
-            : "border-black/10 bg-white text-ink/80"
+            ? "border-teal bg-teal/10 font-semibold text-accent"
+            : "border-ink/10 bg-surface text-ink/80"
         )}
       >
         {label}
@@ -164,7 +164,7 @@ export const EditorNav = ({ sections, selected, onSelect, onAddSection, onReorde
     );
 
     return (
-      <nav aria-label="Partes do currículo" className="flex gap-2 overflow-x-auto border-b border-black/10 bg-white px-4 py-2">
+      <nav aria-label="Partes do currículo" className="flex gap-2 overflow-x-auto border-b border-ink/10 bg-surface px-4 py-2">
         {chip(headerTarget, "Cabeçalho")}
         {sections.map((section) => chip({ kind: "section", id: section.id }, section.title || "Sem título"))}
         <AddSectionMenu onAdd={onAddSection} compact />

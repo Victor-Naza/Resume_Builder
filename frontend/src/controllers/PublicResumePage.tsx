@@ -58,9 +58,9 @@ const PasswordGate = ({ token, onUnlock }: { token: string; onUnlock: (access: s
   };
 
   return (
-    <div className="grid min-h-screen place-items-center bg-slate-100 p-6">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-md">
-        <LockClosedIcon className="h-6 w-6 text-teal" aria-hidden />
+    <div className="grid min-h-screen place-items-center bg-canvas p-6">
+      <form onSubmit={submit} className="w-full max-w-sm rounded-2xl bg-surface p-6 shadow-md">
+        <LockClosedIcon className="h-6 w-6 text-accent" aria-hidden />
         <h1 className="mt-3 font-heading text-xl font-bold text-ink">Currículo protegido</h1>
         <p className="mt-1 text-sm text-ink/65">Digite a senha que você recebeu junto com o link.</p>
         <label htmlFor="share-password" className="mt-5 block text-sm font-semibold text-ink">
@@ -75,7 +75,7 @@ const PasswordGate = ({ token, onUnlock }: { token: string; onUnlock: (access: s
           onChange={(event) => setPassword(event.target.value)}
           aria-invalid={unlock.isError || undefined}
           aria-describedby={unlock.isError ? "share-password-error" : undefined}
-          className="mt-1 w-full rounded-lg border border-black/15 px-3 py-2 text-sm text-ink focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/30"
+          className="mt-1 w-full rounded-lg border border-ink/15 px-3 py-2 text-sm text-ink focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/30"
         />
         {unlock.isError ? (
           <p id="share-password-error" role="alert" className="mt-2 text-sm text-red-700">
@@ -187,8 +187,8 @@ export const PublicResumePage = () => {
   const zoom = frameWidth ? Math.min(1, (frameWidth - 24) / page.width) : 1;
 
   return (
-    <div className="min-h-screen bg-slate-100">
-      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-black/10 bg-white px-4 py-3">
+    <div className="min-h-screen bg-canvas">
+      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-ink/10 bg-surface px-4 py-3">
         <div className="min-w-0 flex-1">
           <h1 className="truncate font-heading text-base font-bold text-ink">{name}</h1>
           <p className="text-xs text-ink/55">Atualizado em {new Date(data.updatedAt).toLocaleDateString("pt-BR")}</p>

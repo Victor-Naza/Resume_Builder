@@ -72,6 +72,11 @@ const migrations: string[] = [
   `
   ALTER TABLE resume_shares ADD COLUMN password_hash TEXT;
   ALTER TABLE resume_shares ADD COLUMN password_updated_at TEXT;
+  `,
+  // 4: lixeira. deleted_at preenchido = curriculo na lixeira (some das listas e o link publico para).
+  `
+  ALTER TABLE resumes ADD COLUMN deleted_at TEXT;
+  CREATE INDEX idx_resumes_user_deleted ON resumes(user_id, deleted_at);
   `
 ];
 

@@ -91,10 +91,10 @@ export const NewResumePage = () => {
               onClick={() => choosePath(option.id)}
               className={clsx(
                 "flex items-start gap-3 rounded-2xl border p-4 text-left transition",
-                active ? "border-teal bg-teal/10 shadow-glow" : "border-black/10 bg-white hover:border-teal/40"
+                active ? "border-teal bg-teal/10 shadow-glow" : "border-ink/10 bg-surface hover:border-teal/40"
               )}
             >
-              <Icon className={clsx("h-6 w-6 shrink-0", active ? "text-teal" : "text-ink/50")} aria-hidden />
+              <Icon className={clsx("h-6 w-6 shrink-0", active ? "text-accent" : "text-ink/50")} aria-hidden />
               <span>
                 <span className="block font-heading font-bold text-ink">{option.title}</span>
                 <span className="mt-0.5 block text-sm text-ink/65">{option.description}</span>
@@ -105,7 +105,7 @@ export const NewResumePage = () => {
       </div>
 
       {(path === "file" || path === "text") && !imported ? (
-        <article className="max-w-2xl rounded-3xl border border-teal/20 bg-white p-5">
+        <article className="max-w-2xl rounded-3xl border border-ink/10 bg-surface p-5">
           <ImportSource
             initialMode={path === "text" ? "text" : "file"}
             pending={analysis.isPending}
@@ -137,12 +137,12 @@ export const NewResumePage = () => {
           </p>
           <ul className="mt-3 flex flex-wrap gap-1.5">
             {imported.content.sections.map((section) => (
-              <li key={section.id} className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-ink/80 ring-1 ring-black/10">
+              <li key={section.id} className="rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-ink/80 ring-1 ring-ink/10">
                 {section.title} ({section.items.length})
               </li>
             ))}
           </ul>
-          <button type="button" onClick={() => path && choosePath(path)} className="mt-3 text-sm font-semibold text-teal">
+          <button type="button" onClick={() => path && choosePath(path)} className="mt-3 text-sm font-semibold text-accent">
             Importar outro
           </button>
         </article>
@@ -150,18 +150,18 @@ export const NewResumePage = () => {
 
       {showDetails ? (
         <>
-          <article className="rounded-3xl border border-teal/20 bg-white p-5">
+          <article className="rounded-3xl border border-ink/10 bg-surface p-5">
             <label className="block text-sm font-semibold text-ink/80">
               Título do currículo
               <input
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
-                className="mt-1 w-full rounded-xl border border-black/10 px-3 py-2"
+                className="mt-1 w-full rounded-xl border border-ink/10 px-3 py-2"
               />
             </label>
           </article>
 
-          <article className="rounded-3xl border border-teal/20 bg-white p-5">
+          <article className="rounded-3xl border border-ink/10 bg-surface p-5">
             <h2 className="font-heading text-xl font-bold text-ink">Escolha de template</h2>
             <div className="mt-4">
               <TemplateSelector value={templateId} onChange={setTemplateId} previewResume={previewResume} />

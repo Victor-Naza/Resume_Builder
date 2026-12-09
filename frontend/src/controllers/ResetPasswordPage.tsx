@@ -42,7 +42,7 @@ export const ResetPasswordPage = () => {
           <input
             value={token}
             onChange={(event) => setToken(event.target.value)}
-            className="mt-1 w-full rounded-xl border border-black/10 px-3 py-2"
+            className="mt-1 w-full rounded-xl border border-ink/10 px-3 py-2"
             required
           />
         </label>
@@ -53,7 +53,7 @@ export const ResetPasswordPage = () => {
             type="password"
             value={newPassword}
             onChange={(event) => setNewPassword(event.target.value)}
-            className="mt-1 w-full rounded-xl border border-black/10 px-3 py-2"
+            className="mt-1 w-full rounded-xl border border-ink/10 px-3 py-2"
             minLength={6}
             required
           />

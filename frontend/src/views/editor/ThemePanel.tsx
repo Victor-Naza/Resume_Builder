@@ -49,22 +49,22 @@ const CustomSelect = <T extends string>({
       <span className={fieldLabelClass}>{label}</span>
       <Listbox value={value} onChange={onChange}>
         <div className="relative">
-          <ListboxButton className="relative w-full cursor-default rounded-full border border-black/15 bg-white py-2 pl-4 pr-10 text-left text-sm transition-all focus:outline-none focus:ring-2 focus:ring-teal/50">
+          <ListboxButton className="relative w-full cursor-default rounded-full border border-ink/15 bg-surface py-2 pl-4 pr-10 text-left text-sm transition-all focus:outline-none focus:ring-2 focus:ring-teal/50">
             <span className="block truncate">{selectedName}</span>
             <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-              <ChevronDownIcon className="h-5 w-5 text-gray-400" aria-hidden="true" />
+              <ChevronDownIcon className="h-5 w-5 text-ink/40" aria-hidden="true" />
             </span>
           </ListboxButton>
 
           <Transition as={Fragment} leave="transition ease-in duration-100" leaveFrom="opacity-100" leaveTo="opacity-0">
-            <ListboxOptions className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-2xl bg-white py-1 text-sm shadow-xl ring-1 ring-black/5 focus:outline-none">
+            <ListboxOptions className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-2xl bg-surface py-1 text-sm shadow-xl ring-1 ring-ink/5 focus:outline-none">
               {options.map((option) => (
                 <ListboxOption
                   key={option.id}
                   value={option.id}
                   className={({ focus }) =>
                     `relative cursor-default select-none py-2 pl-10 pr-4 transition-colors ${
-                      focus ? "bg-teal/10 text-teal-900" : "text-ink"
+                      focus ? "bg-teal/10 text-accent" : "text-ink"
                     }`
                   }
                 >
@@ -72,7 +72,7 @@ const CustomSelect = <T extends string>({
                     <>
                       <span className={`block truncate ${selected ? "font-semibold" : "font-normal"}`}>{option.name}</span>
                       {selected ? (
-                        <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-teal-600">
+                        <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-accent">
                           <CheckIcon className="h-5 w-5" aria-hidden="true" />
                         </span>
                       ) : null}
@@ -91,7 +91,7 @@ const CustomSelect = <T extends string>({
 const ColorField = ({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) => (
   <label className={fieldLabelClass}>
     {label}
-    <span className="mt-1 flex items-center gap-2 rounded-full border border-black/15 bg-white py-1 pl-1 pr-3">
+    <span className="mt-1 flex items-center gap-2 rounded-full border border-ink/15 bg-surface py-1 pl-1 pr-3">
       <input
         className="h-7 w-7 cursor-pointer rounded-full border-0 bg-transparent p-0"
         type="color"
@@ -119,7 +119,7 @@ const Segmented = <T extends string>({
     <span className={fieldLabelClass} id={`segmented-${label}`}>
       {label}
     </span>
-    <div role="radiogroup" aria-labelledby={`segmented-${label}`} className="flex rounded-full border border-black/15 bg-white p-0.5">
+    <div role="radiogroup" aria-labelledby={`segmented-${label}`} className="flex rounded-full border border-ink/15 bg-surface p-0.5">
       {options.map((option) => (
         <button
           key={option.id}
@@ -129,7 +129,7 @@ const Segmented = <T extends string>({
           onClick={() => onChange(option.id)}
           className={clsx(
             "min-w-0 flex-1 truncate rounded-full px-2 py-1.5 text-xs font-semibold transition",
-            value === option.id ? "bg-teal text-white" : "text-ink/70 hover:bg-black/5"
+            value === option.id ? "bg-teal text-white" : "text-ink/70 hover:bg-ink/5"
           )}
         >
           {option.name}
@@ -196,7 +196,7 @@ export const ThemePanel = ({ theme, onChange, pageCount, onFitOnePage }: ThemePa
           />
         </label>
 
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-slate-50 px-3 py-2 text-xs text-ink/70">
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-subtle px-3 py-2 text-xs text-ink/70">
           <span className="mr-auto" data-testid="theme-page-count">
             {pageCount === undefined ? "Calculando páginas…" : `Ocupa ${pageCount} ${pageCount === 1 ? "página" : "páginas"}.`}
           </span>
@@ -204,7 +204,7 @@ export const ThemePanel = ({ theme, onChange, pageCount, onFitOnePage }: ThemePa
             <button
               type="button"
               onClick={() => onChange({ ...theme, contentScale: 1 }, "discrete")}
-              className="rounded-full border border-black/15 bg-white px-3 py-1 font-semibold text-ink"
+              className="rounded-full border border-ink/15 bg-surface px-3 py-1 font-semibold text-ink"
             >
               Voltar a 100%
             </button>

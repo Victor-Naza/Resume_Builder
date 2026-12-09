@@ -26,7 +26,7 @@ export const ScoreBar = ({ score, label }: { score: number; label: string }) => 
         </span>
       </div>
       <div
-        className="mt-2 h-2 overflow-hidden rounded-full bg-black/10"
+        className="mt-2 h-2 overflow-hidden rounded-full bg-ink/10"
         role="meter"
         aria-label={label}
         aria-valuemin={0}
@@ -58,7 +58,7 @@ export const AtsPanel = ({ resume, onAction }: AtsPanelProps) => {
 
   return (
     <PanelShell title="Checagem ATS" description="Como sistemas de triagem e recrutadores leem o seu currículo. Cada ponto vem com uma correção.">
-      <div className="rounded-2xl border border-black/10 bg-white p-4">
+      <div className="rounded-2xl border border-ink/10 bg-surface p-4">
         <ScoreBar score={report.score} label="Legibilidade para ATS" />
         <p className="mt-2 text-xs text-ink/60">
           {counts[0]} {counts[0] === 1 ? "problema" : "problemas"} · {counts[1]} {counts[1] === 1 ? "aviso" : "avisos"} · {counts[2]}{" "}
@@ -77,13 +77,13 @@ export const AtsPanel = ({ resume, onAction }: AtsPanelProps) => {
             const style = severityStyle[issue.severity];
             const Icon = style.icon;
             return (
-              <li key={issue.id} className="flex items-start gap-3 rounded-xl border border-black/10 bg-white px-3 py-2.5">
+              <li key={issue.id} className="flex items-start gap-3 rounded-xl border border-ink/10 bg-surface px-3 py-2.5">
                 <Icon className={clsx("mt-0.5 h-4 w-4 shrink-0", style.className)} aria-label={style.label} />
                 <p className="min-w-0 flex-1 text-sm text-ink/85">{issue.message}</p>
                 <button
                   type="button"
                   onClick={() => onAction(issue.action)}
-                  className="shrink-0 rounded-full border border-black/15 bg-white px-3 py-1 text-xs font-semibold text-ink transition hover:border-teal hover:text-teal"
+                  className="shrink-0 rounded-full border border-ink/15 bg-surface px-3 py-1 text-xs font-semibold text-ink transition hover:border-teal hover:text-accent"
                 >
                   {issue.action.label}
                 </button>
@@ -93,25 +93,25 @@ export const AtsPanel = ({ resume, onAction }: AtsPanelProps) => {
         </ul>
       )}
 
-      <details className="group mt-6 rounded-2xl border border-black/10 bg-white">
+      <details className="group mt-6 rounded-2xl border border-ink/10 bg-surface">
         <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-ink">
           Texto que o ATS lê
           <span className="ml-2 font-normal text-ink/50">(o currículo como texto puro)</span>
         </summary>
-        <div className="border-t border-black/10 px-4 pb-4 pt-3">
+        <div className="border-t border-ink/10 px-4 pb-4 pt-3">
           <p className="text-xs text-ink/60">
             Esta é a ordem lógica do conteúdo. Em templates de duas colunas, alguns ATS leem a coluna lateral antes.
           </p>
           <pre
             data-testid="ats-plain-text"
-            className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-mono text-xs leading-relaxed text-ink/80"
+            className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-subtle p-3 font-mono text-xs leading-relaxed text-ink/80"
           >
             {plainText}
           </pre>
           <button
             type="button"
             onClick={() => void copy()}
-            className="mt-2 rounded-full border border-black/15 bg-white px-3 py-1 text-xs font-semibold text-ink"
+            className="mt-2 rounded-full border border-ink/15 bg-surface px-3 py-1 text-xs font-semibold text-ink"
           >
             {copied ? "Copiado" : "Copiar texto"}
           </button>

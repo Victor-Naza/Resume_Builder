@@ -1,4 +1,5 @@
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { ThemeMenu } from "../layout/ThemeMenu";
 import {
   ArrowDownTrayIcon,
   ChevronDownIcon,
@@ -59,7 +60,7 @@ const SaveIndicator = ({
   return (
     <span role="status" title={title} className="flex items-center gap-1.5 px-2 text-xs text-ink/55">
       {status === "saved" ? (
-        <CheckCircleIcon className="h-4 w-4 text-teal" />
+        <CheckCircleIcon className="h-4 w-4 text-accent" />
       ) : (
         <span className={clsx("h-2 w-2 rounded-full", status === "saving" ? "animate-pulse bg-teal" : "bg-amber-500")} />
       )}
@@ -82,7 +83,7 @@ export const EditorTopBar = ({
   onExport,
   onShare
 }: EditorTopBarProps) => (
-  <header className="flex h-14 shrink-0 items-center gap-2 border-b border-black/10 bg-white px-3 sm:px-4">
+  <header className="flex h-14 shrink-0 items-center gap-2 border-b border-ink/10 bg-surface px-3 sm:px-4">
     <Link to="/app" aria-label="Voltar para meus currículos" title="Meus currículos" className={iconButtonClass}>
       <ArrowLeftIcon className="h-5 w-5" />
     </Link>
@@ -91,7 +92,7 @@ export const EditorTopBar = ({
       value={title}
       onChange={(event) => onTitleChange(event.target.value)}
       aria-label="Título do currículo"
-      className="min-w-0 max-w-md flex-1 truncate rounded-lg px-2 py-1 font-heading text-base font-bold text-ink hover:bg-black/5 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal/20"
+      className="min-w-0 max-w-md flex-1 truncate rounded-lg px-2 py-1 font-heading text-base font-bold text-ink hover:bg-ink/5 focus:bg-surface focus:outline-none focus:ring-2 focus:ring-teal/20"
     />
 
     <SaveIndicator status={saveStatus} lastSavedAt={lastSavedAt} onRetry={onRetrySave} />
@@ -103,11 +104,12 @@ export const EditorTopBar = ({
       <button type="button" onClick={onRedo} disabled={!canRedo} aria-label="Refazer" title="Refazer (⌘/Ctrl ⇧ Z)" className={iconButtonClass}>
         <ArrowUturnRightIcon className="h-5 w-5" />
       </button>
+      <ThemeMenu className="hidden sm:block" />
 
       <button
         type="button"
         onClick={onShare}
-        className="ml-2 flex items-center gap-1.5 rounded-lg border border-black/15 px-3 py-2 text-sm font-semibold text-ink transition hover:bg-black/5"
+        className="ml-2 flex items-center gap-1.5 rounded-lg border border-ink/15 px-3 py-2 text-sm font-semibold text-ink transition hover:bg-ink/5"
       >
         <ShareIcon className="h-4 w-4" aria-hidden />
         <span className="hidden md:inline">Compartilhar</span>
@@ -133,7 +135,7 @@ export const EditorTopBar = ({
           </MenuButton>
           <MenuItems
             anchor="bottom end"
-            className="z-50 mt-1 w-60 rounded-xl border border-black/10 bg-white p-1 text-sm shadow-xl focus:outline-none"
+            className="z-50 mt-1 w-60 rounded-xl border border-ink/10 bg-surface p-1 text-sm shadow-xl focus:outline-none"
           >
             <MenuItem>
               <button type="button" onClick={() => onExport("docx")} className="flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left data-[focus]:bg-teal/10">

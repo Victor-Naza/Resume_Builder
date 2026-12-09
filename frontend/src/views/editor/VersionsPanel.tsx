@@ -46,7 +46,7 @@ export const VersionsPanel = ({ versions, loading, creating, restoringVersionId,
         </button>
       </form>
 
-      <ul className="mt-5 divide-y divide-black/5 rounded-xl border border-black/10">
+      <ul className="mt-5 divide-y divide-ink/5 rounded-xl border border-ink/10">
         {loading && <li className="p-4 text-sm text-ink/60">Carregando versões…</li>}
         {!loading && versions.length === 0 && <li className="p-4 text-sm text-ink/60">Nenhuma versão salva ainda.</li>}
 
@@ -60,7 +60,7 @@ export const VersionsPanel = ({ versions, loading, creating, restoringVersionId,
               type="button"
               onClick={() => onRestore(version)}
               disabled={restoringVersionId !== null}
-              className="shrink-0 rounded-lg border border-black/15 px-3 py-1.5 text-xs font-semibold text-ink transition hover:border-teal hover:text-teal disabled:opacity-50"
+              className="shrink-0 rounded-lg border border-ink/15 px-3 py-1.5 text-xs font-semibold text-ink transition hover:border-teal hover:text-accent disabled:opacity-50"
             >
               {restoringVersionId === version.id ? "Restaurando…" : "Restaurar"}
             </button>

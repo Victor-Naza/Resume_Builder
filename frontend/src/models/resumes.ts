@@ -10,7 +10,7 @@ import type {
   ResumeVersionDto,
   UpdateResumeInput
 } from "@curriculo/shared";
-import { buildDefaultResumeContent, defaultTheme } from "@curriculo/shared";
+import { buildDefaultResumeContent, defaultTheme, TRASH_RETENTION_DAYS } from "@curriculo/shared";
 import axios from "axios";
 import { api } from "./client";
 import { fileNameFromDisposition } from "./utils/download";
@@ -25,6 +25,7 @@ interface LocalResumeRecord {
   theme: ResumeTheme;
   createdAt: string;
   updatedAt: string;
+  deletedAt?: string | null;
 }
 
 interface LocalVersionRecord {
@@ -102,11 +103,25 @@ const toVersionDto = (version: LocalVersionRecord): ResumeVersionDto => ({
   snapshot: clone(version.snapshot)
 });
 
+/** Mesmo prazo da API: o que passou de TRASH_RETENTION_DAYS na lixeira e apagado de vez. */
+const localPurgeExpiredTrash = () => {
+  const limit = Date.now() - TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+  const resumes = readResumes();
+  const expired = new Set(
+    resumes.filter((entry) => entry.deletedAt && new Date(entry.deletedAt).getTime() < limit).map((entry) => entry.id)
+  );
+  if (expired.size > 0) {
+    writeResumes(resumes.filter((entry) => !expired.has(entry.id)));
+    writeVersions(readVersions().filter((entry) => !expired.has(entry.resumeId)));
+  }
+};
+
 const localListResumes = async (): Promise<ResumeDto[]> => {
   const userId = getSessionUserId();
+  localPurgeExpiredTrash();
 
   return readResumes()
-    .filter((resume) => resume.userId === userId)
+    .filter((resume) => resume.userId === userId && !resume.deletedAt)
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
     .map(toResumeDto);
 };
@@ -135,7 +150,7 @@ const localCreateResume = async (payload: CreateResumeInput): Promise<ResumeDto>
 
 const localGetResume = async (id: string): Promise<ResumeDto> => {
   const userId = getSessionUserId();
-  const resume = readResumes().find((entry) => entry.id === id && entry.userId === userId);
+  const resume = readResumes().find((entry) => entry.id === id && entry.userId === userId && !entry.deletedAt);
 
   if (!resume) {
     throw new Error("Curriculo nao encontrado");
@@ -147,7 +162,7 @@ const localGetResume = async (id: string): Promise<ResumeDto> => {
 const localUpdateResume = async (id: string, payload: UpdateResumeInput): Promise<ResumeDto> => {
   const userId = getSessionUserId();
   const resumes = readResumes();
-  const resume = resumes.find((entry) => entry.id === id && entry.userId === userId);
+  const resume = resumes.find((entry) => entry.id === id && entry.userId === userId && !entry.deletedAt);
 
   if (!resume) {
     throw new Error("Curriculo nao encontrado");
@@ -175,14 +190,52 @@ const localUpdateResume = async (id: string, payload: UpdateResumeInput): Promis
   return toResumeDto(resume);
 };
 
-const localDeleteResume = async (id: string): Promise<void> => {
+const localSetDeletedAt = (id: string, deletedAt: string | null, expectTrashed: boolean): LocalResumeRecord => {
   const userId = getSessionUserId();
-
-  const resumes = readResumes().filter((entry) => !(entry.id === id && entry.userId === userId));
+  const resumes = readResumes();
+  const resume = resumes.find(
+    (entry) => entry.id === id && entry.userId === userId && Boolean(entry.deletedAt) === expectTrashed
+  );
+  if (!resume) {
+    throw new Error(expectTrashed ? "Curriculo nao encontrado na lixeira" : "Curriculo nao encontrado");
+  }
+  resume.deletedAt = deletedAt;
   writeResumes(resumes);
+  return resume;
+};
 
-  const versions = readVersions().filter((entry) => entry.resumeId !== id);
-  writeVersions(versions);
+const localDeleteResume = async (id: string): Promise<void> => {
+  localSetDeletedAt(id, new Date().toISOString(), false);
+};
+
+const localListTrash = async (): Promise<ResumeDto[]> => {
+  const userId = getSessionUserId();
+  localPurgeExpiredTrash();
+  return readResumes()
+    .filter((resume) => resume.userId === userId && resume.deletedAt)
+    .sort((a, b) => new Date(b.deletedAt!).getTime() - new Date(a.deletedAt!).getTime())
+    .map(toResumeDto);
+};
+
+const localRemoveForever = (ids: Set<string>) => {
+  writeResumes(readResumes().filter((entry) => !ids.has(entry.id)));
+  writeVersions(readVersions().filter((entry) => !ids.has(entry.resumeId)));
+};
+
+const localDeletePermanently = async (id: string): Promise<void> => {
+  const userId = getSessionUserId();
+  const exists = readResumes().some((entry) => entry.id === id && entry.userId === userId && entry.deletedAt);
+  if (!exists) {
+    throw new Error("Curriculo nao encontrado na lixeira");
+  }
+  localRemoveForever(new Set([id]));
+};
+
+const localEmptyTrash = async (): Promise<void> => {
+  const userId = getSessionUserId();
+  localRemoveForever(
+    new Set(readResumes().filter((entry) => entry.userId === userId && entry.deletedAt).map((entry) => entry.id))
+  );
 };
 
 const localDuplicateResume = async (id: string): Promise<ResumeDto> => {
@@ -294,6 +347,44 @@ export const deleteResumeRequest = async (id: string): Promise<void> => {
   }
 
   await api.delete(`/resumes/${id}`);
+};
+
+/* ---------------------------------- Lixeira ---------------------------------- */
+
+export const listTrashRequest = async (): Promise<ResumeDto[]> => {
+  if (!USE_API) {
+    return localListTrash();
+  }
+
+  const response = await api.get<ResumeDto[]>("/resumes/trash");
+  return response.data;
+};
+
+export const restoreResumeRequest = async (id: string): Promise<ResumeDto> => {
+  if (!USE_API) {
+    return toResumeDto(localSetDeletedAt(id, null, true));
+  }
+
+  const response = await api.post<ResumeDto>(`/resumes/${id}/restore`);
+  return response.data;
+};
+
+export const deleteResumePermanentlyRequest = async (id: string): Promise<void> => {
+  if (!USE_API) {
+    await localDeletePermanently(id);
+    return;
+  }
+
+  await api.delete(`/resumes/${id}/permanent`);
+};
+
+export const emptyTrashRequest = async (): Promise<void> => {
+  if (!USE_API) {
+    await localEmptyTrash();
+    return;
+  }
+
+  await api.delete("/resumes/trash");
 };
 
 export const duplicateResumeRequest = async (id: string): Promise<ResumeDto> => {

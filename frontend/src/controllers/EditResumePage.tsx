@@ -23,6 +23,8 @@ import { checkResume, type CheckAction } from "../models/utils/ats-check";
 import { createSection } from "../models/utils/resume-editor";
 import { resumeJsonFileName, toResumeJson } from "../models/utils/resume-json";
 import { useAutosave } from "../models/utils/use-autosave";
+import { clearLocalDraft, readLocalDraft, useLocalDraftBackup, type LocalDraft } from "../models/utils/use-local-draft";
+import { formatFullDate, formatRelativeTime } from "../models/utils/relative-time";
 import { useUndoable, type ChangeKind } from "../models/utils/use-undoable";
 import { AtsPanel } from "../views/editor/AtsPanel";
 import { EditorNav } from "../views/editor/EditorNav";
@@ -79,6 +81,8 @@ export const EditResumePage = () => {
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const [measuredPages, setMeasuredPages] = useState<number | undefined>(undefined);
+  /** Copia local com alteracoes que nao chegaram ao servidor, esperando o usuario decidir. */
+  const [recovery, setRecovery] = useState<{ draft: LocalDraft; outdated: boolean } | null>(null);
 
   const resumeQuery = useQuery({
     queryKey: ["resume", id],
@@ -106,6 +110,13 @@ export const EditResumePage = () => {
 
   const autosave = useAutosave({ value: payload, persist });
   const { flush, markSaved } = autosave;
+  useLocalDraftBackup({
+    resumeId: id,
+    payload,
+    status: autosave.status,
+    baseUpdatedAt: resumeQuery.data?.updatedAt,
+    paused: recovery !== null
+  });
   const flushQuietly = useCallback(() => flush().catch(() => undefined), [flush]);
 
   // Carrega o curriculo uma unica vez por id; refetches depois disso nao sobrescrevem o rascunho.
@@ -113,7 +124,19 @@ export const EditResumePage = () => {
     if (resumeQuery.data && loadedId.current !== id) {
       loadedId.current = id ?? null;
       resetDraft(resumeQuery.data);
-      markSaved(buildPayload(resumeQuery.data));
+      const serverPayload = buildPayload(resumeQuery.data);
+      markSaved(serverPayload);
+
+      // Sobrou uma copia local diferente do servidor (ex.: a rede caiu antes do save): oferece recuperar.
+      const local = id ? readLocalDraft(id) : null;
+      if (local && JSON.stringify(local.payload) !== JSON.stringify(serverPayload)) {
+        setRecovery({ draft: local, outdated: local.baseUpdatedAt !== resumeQuery.data.updatedAt });
+      } else {
+        setRecovery(null);
+        if (id) {
+          clearLocalDraft(id);
+        }
+      }
     }
   }, [id, markSaved, resetDraft, resumeQuery.data]);
 
@@ -292,7 +315,7 @@ export const EditResumePage = () => {
       <div className="grid min-h-screen place-items-center p-6 text-center">
         <div>
           <p className="text-sm text-red-600">{errorMessage(resumeQuery.error, "Não foi possível carregar o currículo.")}</p>
-          <Link to="/app" className="mt-3 inline-block text-sm font-semibold text-teal">
+          <Link to="/app" className="mt-3 inline-block text-sm font-semibold text-accent">
             Voltar para meus currículos
           </Link>
         </div>
@@ -499,7 +522,7 @@ export const EditResumePage = () => {
   };
 
   return (
-    <div className="flex h-screen flex-col bg-slate-50 font-body text-ink">
+    <div className="flex h-screen flex-col bg-subtle font-body text-ink">
       <EditorTopBar
         title={draft.title}
         onTitleChange={(title) => updateDraft((resume) => ({ ...resume, title }))}
@@ -515,8 +538,53 @@ export const EditResumePage = () => {
         onShare={() => setShareOpen(true)}
       />
 
-      <div className="flex shrink-0 justify-center border-b border-black/10 bg-white p-1.5 xl:hidden">
-        <div role="tablist" aria-label="Modo de exibição" className="inline-flex rounded-lg bg-black/5 p-0.5">
+      {recovery ? (
+        <div
+          role="alert"
+          data-testid="draft-recovery"
+          className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-amber-700/20 bg-amber-50 px-4 py-2 text-sm text-amber-900"
+        >
+          <p className="min-w-0 flex-1">
+            <strong className="font-semibold">Há alterações que não foram salvas</strong> neste navegador (
+            <time dateTime={recovery.draft.savedAt} title={formatFullDate(recovery.draft.savedAt)}>
+              {formatRelativeTime(recovery.draft.savedAt)}
+            </time>
+            ).
+            {recovery.outdated
+              ? " O currículo mudou depois disso; recuperar substitui o que está aqui (dá para desfazer)."
+              : " Recupere para continuar de onde parou."}
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const { payload: saved } = recovery.draft;
+                setRecovery(null);
+                updateDraft((resume) => ({ ...resume, ...saved }), "discrete");
+                showToast({ message: "Alterações recuperadas." });
+              }}
+              className="rounded-lg bg-amber-900 px-3 py-1.5 text-sm font-semibold text-amber-50"
+            >
+              Recuperar
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (id) {
+                  clearLocalDraft(id);
+                }
+                setRecovery(null);
+              }}
+              className="rounded-lg px-3 py-1.5 text-sm font-semibold text-amber-900 hover:bg-amber-100"
+            >
+              Descartar
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="flex shrink-0 justify-center border-b border-ink/10 bg-surface p-1.5 xl:hidden">
+        <div role="tablist" aria-label="Modo de exibição" className="inline-flex rounded-lg bg-ink/5 p-0.5">
           {(["edit", "preview"] as const).map((view) => (
             <button
               key={view}
@@ -526,7 +594,7 @@ export const EditResumePage = () => {
               onClick={() => setMobileView(view)}
               className={clsx(
                 "rounded-md px-4 py-1.5 text-sm font-semibold transition",
-                mobileView === view ? "bg-white text-ink shadow-sm" : "text-ink/60"
+                mobileView === view ? "bg-surface text-ink shadow-sm" : "text-ink/60"
               )}
             >
               {view === "edit" ? "Editar" : "Visualizar"}
@@ -536,13 +604,13 @@ export const EditResumePage = () => {
       </div>
 
       <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-56 shrink-0 overflow-y-auto border-r border-black/10 bg-white xl:block">
+        <aside className="hidden w-56 shrink-0 overflow-y-auto border-r border-ink/10 bg-surface xl:block">
           <EditorNav variant="sidebar" {...navProps} />
         </aside>
 
         <main
           className={clsx(
-            "min-w-0 flex-1 flex-col overflow-hidden bg-white xl:flex xl:w-[460px] xl:flex-none xl:border-r xl:border-black/10 2xl:w-[540px]",
+            "min-w-0 flex-1 flex-col overflow-hidden bg-surface xl:flex xl:w-[460px] xl:flex-none xl:border-r xl:border-ink/10 2xl:w-[540px]",
             mobileView === "edit" ? "flex" : "hidden"
           )}
         >

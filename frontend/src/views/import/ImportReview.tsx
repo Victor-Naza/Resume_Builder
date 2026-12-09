@@ -21,7 +21,7 @@ interface ImportReviewProps {
 const statusBadge = {
   new: { label: "Nova", className: "bg-emerald-50 text-emerald-800" },
   changed: { label: "Alterada", className: "bg-amber-50 text-amber-800" },
-  same: { label: "Sem mudanças", className: "bg-black/5 text-ink/60" }
+  same: { label: "Sem mudanças", className: "bg-ink/5 text-ink/60" }
 } as const;
 
 const Check = ({ checked, onChange, disabled, label }: { checked: boolean; onChange: (value: boolean) => void; disabled?: boolean; label: string }) => (
@@ -59,7 +59,7 @@ export const ImportReview = ({ current, incoming, onApply, onCancel }: ImportRev
         Confira o que a importação encontrou. Só as partes marcadas serão aplicadas, e dá para desfazer depois.
       </p>
 
-      <section className="rounded-xl border border-black/10 bg-white p-3">
+      <section className="rounded-xl border border-ink/10 bg-surface p-3">
         <label className="flex items-start gap-2">
           <Check
             label="Aplicar cabeçalho"
@@ -91,7 +91,7 @@ export const ImportReview = ({ current, incoming, onApply, onCancel }: ImportRev
         {diff.sections.map((change) => {
           const badge = statusBadge[change.status];
           return (
-            <li key={change.incoming.id} className="rounded-xl border border-black/10 bg-white p-3">
+            <li key={change.incoming.id} className="rounded-xl border border-ink/10 bg-surface p-3">
               <label className="flex items-start gap-2">
                 <Check
                   label={`Aplicar seção ${change.incoming.title}`}
@@ -138,7 +138,7 @@ export const ImportReview = ({ current, incoming, onApply, onCancel }: ImportRev
       ) : null}
 
       {diff.designChanged ? (
-        <label className="flex items-start gap-2 rounded-xl border border-black/10 bg-white p-3">
+        <label className="flex items-start gap-2 rounded-xl border border-ink/10 bg-surface p-3">
           <Check label="Aplicar visual" checked={selection.design} onChange={(design) => setSelection((value) => ({ ...value, design }))} />
           <span>
             <span className="block text-sm font-semibold text-ink">Visual do arquivo</span>
@@ -158,7 +158,7 @@ export const ImportReview = ({ current, incoming, onApply, onCancel }: ImportRev
         >
           {selected === 0 ? "Nada selecionado" : `Aplicar ${selected} ${selected === 1 ? "parte" : "partes"}`}
         </button>
-        <button type="button" onClick={onCancel} className="rounded-lg border border-black/15 px-4 py-2.5 text-sm font-semibold text-ink">
+        <button type="button" onClick={onCancel} className="rounded-lg border border-ink/15 px-4 py-2.5 text-sm font-semibold text-ink">
           Descartar
         </button>
       </div>

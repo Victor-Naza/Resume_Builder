@@ -2,16 +2,84 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Cores da interface (triplas RGB, usadas pelo tailwind.config.js).
+ * A interface e neutra; a cor fica no curriculo. O curriculo usa sempre a paleta clara (.theme-light).
+ */
+:root,
+.theme-light {
+  --c-ink: 16 32 37;
+  --c-surface: 255 255 255;
+  --c-canvas: 241 245 249;
+  --c-subtle: 248 250 252;
+  --c-teal: 11 122 127;
+  --c-accent: 11 122 127;
+  --c-red-50: 254 242 242;
+  --c-red-100: 254 226 226;
+  --c-red-600: 220 38 38;
+  --c-red-700: 185 28 28;
+  --c-emerald-50: 236 253 245;
+  --c-emerald-100: 209 250 229;
+  --c-emerald-700: 4 120 87;
+  --c-emerald-800: 6 95 70;
+  --c-emerald-900: 6 78 59;
+  --c-amber-50: 255 251 235;
+  --c-amber-100: 254 243 199;
+  --c-amber-700: 180 83 9;
+  --c-amber-800: 146 64 14;
+  --c-amber-900: 120 53 15;
+}
+
 :root {
-  color: #102025;
-  background: #fffdf7;
+  color-scheme: light;
+  /* Faixa entre paginas do preview: acompanha o fundo da aplicacao, nao o do curriculo. */
+  --c-gap: var(--c-canvas);
+  --c-gap-ink: var(--c-ink);
+}
+
+:root.dark {
+  color-scheme: dark;
+  --c-ink: 226 232 236;
+  --c-surface: 23 27 32;
+  --c-canvas: 13 16 19;
+  --c-subtle: 30 35 41;
+  --c-teal: 11 122 127;
+  --c-accent: 69 190 194;
+  --c-red-50: 69 26 26;
+  --c-red-100: 87 30 30;
+  --c-red-600: 248 113 113;
+  --c-red-700: 252 165 165;
+  --c-emerald-50: 6 46 36;
+  --c-emerald-100: 6 64 48;
+  --c-emerald-700: 110 231 183;
+  --c-emerald-800: 167 243 208;
+  --c-emerald-900: 209 250 229;
+  --c-amber-50: 59 42 8;
+  --c-amber-100: 77 55 10;
+  --c-amber-700: 252 211 77;
+  --c-amber-800: 253 230 138;
+  --c-amber-900: 254 243 199;
+}
+
+.theme-light {
+  color-scheme: light;
+}
+
+/* Campos sem fundo proprio herdam o do painel (o padrao do navegador fica cinza no modo escuro). */
+@layer base {
+  input:where(:not([type="checkbox"]):not([type="radio"]):not([type="range"])),
+  textarea,
+  select {
+    background-color: transparent;
+  }
 }
 
 body {
   margin: 0;
   min-height: 100vh;
   font-family: "Manrope", sans-serif;
-  background: #fffdf7;
+  color: rgb(var(--c-ink));
+  background: rgb(var(--c-canvas));
 }
 
 button,
@@ -49,7 +117,7 @@ a {
 
 /* Faixa entre paginas no preview (mesma cor do fundo da area de visualizacao). */
 .resume-page-gap {
-  @apply bg-slate-100;
+  background: rgb(var(--c-gap));
 }
 
 /* Rota /print (PDF): so a folha, sem fundo nem margens da aplicacao. */

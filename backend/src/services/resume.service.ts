@@ -9,7 +9,7 @@ import type {
   ResumeVersionDto,
   UpdateResumeInput
 } from "@curriculo/shared";
-import { buildDefaultResumeContent, defaultTheme } from "@curriculo/shared";
+import { buildDefaultResumeContent, defaultTheme, TRASH_RETENTION_DAYS } from "@curriculo/shared";
 import { HttpError } from "../lib/errors.js";
 import { isValidShareAccess, SHARE_ACCESS_TTL_SECONDS, signShareAccess } from "../lib/jwt.js";
 import { createRateLimiter } from "../lib/rate-limit.js";
@@ -24,7 +24,11 @@ import {
   createResumeRecord,
   createResumeVersionRecord,
   deleteResumeRecord,
+  emptyTrashByUser,
   findResumeByIdAndUser,
+  listTrashedResumesByUser,
+  purgeTrashedResumes,
+  setResumeDeletedAt,
   findVersionByIdAndResume,
   listResumesByUser,
   listVersionsByResume,
@@ -49,9 +53,45 @@ const getOwnedResumeOrThrow = async (resumeId: string, userId: string) => {
   return resume;
 };
 
+/** Apaga de vez o que passou do prazo da lixeira. Roda ao listar: sem job agendado. */
+const purgeExpiredTrash = async (userId: string) => {
+  const limit = new Date(Date.now() - TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  await purgeTrashedResumes(userId, limit);
+};
+
 export const listResumes = async (userId: string): Promise<ResumeDto[]> => {
+  await purgeExpiredTrash(userId);
   const resumes = await listResumesByUser(userId);
   return resumes.map(toResumeDto);
+};
+
+export const listTrash = async (userId: string): Promise<ResumeDto[]> => {
+  await purgeExpiredTrash(userId);
+  const resumes = await listTrashedResumesByUser(userId);
+  return resumes.map(toResumeDto);
+};
+
+const getTrashedResumeOrThrow = async (resumeId: string, userId: string) => {
+  const resume = await findResumeByIdAndUser(resumeId, userId, { trashed: true });
+  if (!resume) {
+    throw new HttpError(404, "Curriculo nao encontrado na lixeira");
+  }
+  return resume;
+};
+
+export const restoreResume = async (userId: string, resumeId: string): Promise<ResumeDto> => {
+  const resume = await getTrashedResumeOrThrow(resumeId, userId);
+  await setResumeDeletedAt(resume.id, null);
+  return toResumeDto({ ...resume, deletedAt: null });
+};
+
+export const deleteResumePermanently = async (userId: string, resumeId: string): Promise<void> => {
+  const resume = await getTrashedResumeOrThrow(resumeId, userId);
+  await deleteResumeRecord(resume.id);
+};
+
+export const emptyTrash = async (userId: string): Promise<void> => {
+  await emptyTrashByUser(userId);
 };
 
 export const createResume = async (userId: string, input: CreateResumeInput): Promise<ResumeDto> => {
@@ -88,9 +128,10 @@ export const updateResume = async (
   return toResumeDto(updated);
 };
 
+/** Excluir manda para a lixeira; o link publico para de funcionar ate restaurar. */
 export const deleteResume = async (userId: string, resumeId: string): Promise<void> => {
   const resume = await getOwnedResumeOrThrow(resumeId, userId);
-  await deleteResumeRecord(resume.id);
+  await setResumeDeletedAt(resume.id, new Date().toISOString());
 };
 
 export const duplicateResume = async (userId: string, resumeId: string): Promise<ResumeDto> => {

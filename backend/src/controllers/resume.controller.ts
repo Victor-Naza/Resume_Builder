@@ -6,6 +6,10 @@ import {
   createResume,
   createVersion,
   deleteResume,
+  deleteResumePermanently,
+  emptyTrash,
+  listTrash,
+  restoreResume,
   disableShare,
   enableShare,
   getPublicResume,
@@ -153,6 +157,40 @@ export const exportDocxController: RequestHandler = async (req, res, next) => {
   try {
     const resume = await getResumeForExport(req.auth!.userId, readResumeId(req.params.id));
     sendFile(res, exportDocx(resume), DOCX_MIME, `${buildExportBaseName(resume)}.docx`);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const listTrashController: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(await listTrash(req.auth!.userId));
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const restoreResumeController: RequestHandler = async (req, res, next) => {
+  try {
+    res.json(await restoreResume(req.auth!.userId, readResumeId(req.params.id)));
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteResumePermanentlyController: RequestHandler = async (req, res, next) => {
+  try {
+    await deleteResumePermanently(req.auth!.userId, readResumeId(req.params.id));
+    res.status(204).send();
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const emptyTrashController: RequestHandler = async (req, res, next) => {
+  try {
+    await emptyTrash(req.auth!.userId);
+    res.status(204).send();
   } catch (error) {
     next(error);
   }

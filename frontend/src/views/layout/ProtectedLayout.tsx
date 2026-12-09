@@ -7,8 +7,8 @@ export const ProtectedLayout = () => {
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-cream text-ink grid place-items-center font-body">
-        <p className="text-lg">Carregando sessão...</p>
+      <main className="grid min-h-screen place-items-center bg-canvas font-body text-ink">
+        <p className="text-sm text-ink/60">Carregando sessão…</p>
       </main>
     );
   }

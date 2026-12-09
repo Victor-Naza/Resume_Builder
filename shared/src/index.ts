@@ -100,7 +100,12 @@ export interface ResumeDto {
   theme: ResumeTheme;
   createdAt: string;
   updatedAt: string;
+  /** Preenchido quando esta na lixeira. */
+  deletedAt?: string | null;
 }
+
+/** Dias que um curriculo fica na lixeira antes de ser apagado de vez. */
+export const TRASH_RETENTION_DAYS = 30;
 
 export interface ResumeVersionDto {
   id: string;

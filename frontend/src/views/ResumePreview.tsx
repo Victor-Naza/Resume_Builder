@@ -23,7 +23,7 @@ const targetSelector = (target: EditorTarget | undefined): string | null => {
   return target?.kind === "header" ? "[data-edit-header]" : null;
 };
 
-const toolbarButton = "rounded-full border border-black/15 bg-white px-2 py-0.5 text-xs font-semibold text-ink";
+const toolbarButton = "rounded-full border border-ink/15 bg-surface px-2 py-0.5 text-xs font-semibold text-ink";
 
 const ZoomControls = ({
   zoom,
@@ -57,7 +57,7 @@ const ZoomControls = ({
       onClick={() => onChange("fit")}
       aria-pressed={mode === "fit"}
       className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${
-        mode === "fit" ? "border-teal bg-teal/10 text-teal" : "border-black/15 bg-white text-ink"
+        mode === "fit" ? "border-teal bg-teal/10 text-accent" : "border-ink/15 bg-surface text-ink"
       }`}
     >
       Ajustar
@@ -97,7 +97,7 @@ const PreviewCanvas = ({ resume, onFitZoom, zoom, pageCount, onLayout, sheetRef,
   }, [onFitZoom, page.width]);
 
   return (
-    <div ref={scrollRef} className="h-full overflow-auto bg-slate-100 p-3">
+    <div ref={scrollRef} className="h-full overflow-auto bg-canvas p-3">
       <div
         className="mx-auto"
         style={{ width: Math.round(page.width * zoom), height: Math.round(pageCount * page.height * zoom) }}
@@ -196,8 +196,8 @@ export const ResumePreview = ({ resume, selected, onSelect, onLayout }: ResumePr
 
   return (
     <>
-      <div className="flex h-full min-h-0 w-full min-w-0 flex-col bg-slate-100">
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-black/10 bg-white px-3 py-2">
+      <div className="flex h-full min-h-0 w-full min-w-0 flex-col bg-canvas">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-ink/10 bg-surface px-3 py-2">
           <p className="text-xs font-semibold uppercase tracking-[0.08em] text-ink/60">
             Visualização
             {onSelect ? (
@@ -241,9 +241,9 @@ export const ResumePreview = ({ resume, selected, onSelect, onLayout }: ResumePr
             role="dialog"
             aria-label="Visualização ampliada"
             onClick={(event) => event.stopPropagation()}
-            className="mx-auto flex h-full w-[min(96vw,1200px)] flex-col overflow-hidden rounded-2xl border border-black/10 bg-white shadow-2xl"
+            className="mx-auto flex h-full w-[min(96vw,1200px)] flex-col overflow-hidden rounded-2xl border border-ink/10 bg-surface shadow-2xl"
           >
-            <div className="flex items-center justify-between gap-2 border-b border-black/10 px-3 py-2">
+            <div className="flex items-center justify-between gap-2 border-b border-ink/10 px-3 py-2">
               <p className="text-xs font-semibold uppercase tracking-[0.08em] text-ink/70">Visualização ampliada</p>
               <div className="flex items-center gap-1">
                 <ZoomControls zoom={expandedZoom} mode={expandedMode} onChange={setExpandedMode} />

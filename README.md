@@ -157,7 +157,9 @@ Curriculos (requer `Authorization: Bearer <accessToken>`):
 - `POST /resumes`
 - `GET /resumes/:id`
 - `PUT /resumes/:id`
-- `DELETE /resumes/:id`
+- `DELETE /resumes/:id` (move para a lixeira; o link publico fica fora do ar ate restaurar)
+- `GET /resumes/trash` | `DELETE /resumes/trash` (lista ou esvazia a lixeira)
+- `POST /resumes/:id/restore` | `DELETE /resumes/:id/permanent` (restaura ou apaga de vez um item da lixeira)
 - `POST /resumes/:id/duplicate`
 - `GET /resumes/:id/versions`
 - `POST /resumes/:id/versions`
@@ -181,5 +183,7 @@ Se o link tem senha, as duas rotas `GET` respondem 401 com `code: "PASSWORD_REQU
 `X-Share-Access: <access>`. O acesso vale 2 h e cai na hora se a senha for trocada ou removida. Sao 10 tentativas
 de senha a cada 15 min por link e IP (depois, 429). O limite fica em memoria: com varias instancias da API, use um
 armazenamento compartilhado.
+
+Itens com mais de 30 dias na lixeira sao apagados de vez na proxima listagem (sem job agendado).
 
 O backup JSON (Exportar > JSON) e gerado no navegador e reimportado em "Novo curriculo > Importar arquivo", sem IA.

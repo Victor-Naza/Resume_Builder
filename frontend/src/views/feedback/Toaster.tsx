@@ -35,7 +35,8 @@ const ToastItem = ({ toast, onClose }: { toast: ToastEntry; onClose: (id: number
       role={toast.tone === "error" ? "alert" : "status"}
       className={clsx(
         "pointer-events-auto flex min-w-72 max-w-md items-center gap-3 rounded-xl px-4 py-3 text-sm shadow-xl",
-        toast.tone === "error" ? "bg-red-700 text-white" : "bg-ink text-white"
+        // Cores fixas (nao seguem o tema): o aviso fica escuro e legivel nos dois modos.
+        toast.tone === "error" ? "bg-red-800 text-white" : "bg-slate-900 text-white ring-1 ring-white/10"
       )}
     >
       <p className="flex-1">{toast.message}</p>
@@ -46,7 +47,7 @@ const ToastItem = ({ toast, onClose }: { toast: ToastEntry; onClose: (id: number
             toast.onAction?.();
             onClose(toast.id, true);
           }}
-          className="rounded-md px-2 py-1 font-semibold text-mint hover:bg-white/10"
+          className="rounded-md px-2 py-1 font-semibold text-teal-300 hover:bg-white/10"
         >
           {toast.actionLabel}
         </button>
