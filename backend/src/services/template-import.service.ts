@@ -669,6 +669,11 @@ const readOpenAIOutputText = (responseBody: unknown): string => {
     throw new HttpError(502, "Resposta invalida da IA.");
   }
 
+  if (responseBody.status === "incomplete") {
+    // O texto viria cortado no meio do JSON.
+    throw new HttpError(502, "A resposta da IA veio incompleta (passou do limite de tamanho). Tente um texto menor.");
+  }
+
   if (typeof responseBody.output_text === "string" && responseBody.output_text.trim()) {
     return responseBody.output_text.trim();
   }
@@ -928,6 +933,63 @@ const requestModelTextFromGemini = async (
   return readGeminiOutputText(parsedProviderResponse);
 };
 
+/**
+ * Parametros opcionais que cada modelo da OpenAI ja recusou ("Unsupported parameter").
+ * Ex.: modelos de raciocinio nao aceitam `temperature`; os antigos nao aceitam `reasoning`.
+ * Fica em memoria: o primeiro pedido descobre, os seguintes ja vao sem.
+ */
+const unsupportedOpenAIParams = new Map<string, Set<string>>();
+
+const unsupportedParamFrom = (error: unknown): string | null => {
+  if (!(error instanceof HttpError) || error.statusCode !== 400) {
+    return null;
+  }
+  // "Unsupported parameter: 'temperature' ..." ou "... 'reasoning.effort' ..."
+  const match = /Unsupported parameter:\s*'([\w.]+)'/i.exec(error.message);
+  return match ? match[1].split(".")[0] : null;
+};
+
+const postOpenAIWithFallback = async (
+  selection: ResolvedLlmSelection,
+  signal: AbortSignal,
+  request: { temperature: number; maxOutputTokens: number; input: unknown }
+): Promise<string> => {
+  const unsupported = unsupportedOpenAIParams.get(selection.model) ?? new Set<string>();
+  unsupportedOpenAIParams.set(selection.model, unsupported);
+
+  // Um parametro recusado por vez: temperature e reasoning (no maximo 2 novas tentativas).
+  for (let attempt = 0; ; attempt++) {
+    const reasoning = !unsupported.has("reasoning");
+    const payload: Record<string, unknown> = {
+      model: selection.model,
+      input: request.input,
+      // Modelos de raciocinio gastam tokens de saida pensando: sem folga, o JSON vem cortado.
+      max_output_tokens: reasoning ? Math.max(request.maxOutputTokens * 4, 16000) : request.maxOutputTokens
+    };
+    if (!unsupported.has("temperature")) {
+      payload.temperature = request.temperature;
+    }
+    if (reasoning) {
+      payload.reasoning = { effort: "low" };
+    }
+
+    try {
+      return await postJson({
+        url: "https://api.openai.com/v1/responses",
+        apiKey: selection.apiKey,
+        body: payload,
+        signal
+      });
+    } catch (error) {
+      const param = unsupportedParamFrom(error);
+      if (!param || !(param in payload) || param === "model" || param === "input" || attempt >= 2) {
+        throw error;
+      }
+      unsupported.add(param);
+    }
+  }
+};
+
 const requestModelTextFromOpenAI = async (
   selection: ResolvedLlmSelection,
   request: ModelRequest,
@@ -964,10 +1026,9 @@ const requestModelTextFromOpenAI = async (
     });
   }
 
-  const payload = {
-    model: selection.model,
+  const responseText = await postOpenAIWithFallback(selection, signal, {
     temperature: request.temperature ?? 0.1,
-    max_output_tokens: request.maxOutputTokens ?? 4096,
+    maxOutputTokens: request.maxOutputTokens ?? 4096,
     input: [
       {
         role: "system",
@@ -978,13 +1039,6 @@ const requestModelTextFromOpenAI = async (
         content
       }
     ]
-  };
-
-  const responseText = await postJson({
-    url: "https://api.openai.com/v1/responses",
-    apiKey: selection.apiKey,
-    body: payload,
-    signal
   });
 
   let parsedProviderResponse: unknown;
