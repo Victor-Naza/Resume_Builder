@@ -3,9 +3,13 @@
   "version": "1.0.0",
   "private": true,
   "packageManager": "npm@11.5.2",
+  "engines": {
+    "node": ">=22.18"
+  },
   "workspaces": [
-    "apps/*",
-    "packages/*"
+    "frontend",
+    "backend",
+    "shared"
   ],
   "scripts": {
     "dev": "concurrently \"npm run dev --workspace @curriculo/api\" \"npm run dev --workspace @curriculo/web\"",

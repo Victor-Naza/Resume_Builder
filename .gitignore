@@ -16,7 +16,11 @@ coverage
 *.tsbuildinfo
 
 # runtime local data
-apps/api/data/local-db.json
+backend/data/local-db.json
+backend/data/local-db.json.migrated
+backend/data/*.db
+backend/data/*.db-wal
+backend/data/*.db-shm
 
 # logs
 npm-debug.log*
@@ -27,3 +31,6 @@ pnpm-debug.log*
 # os files
 .DS_Store
 Thumbs.db
+
+# documentation
+/docs
