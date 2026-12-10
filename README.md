@@ -58,9 +58,22 @@ cp frontend/.env.example frontend/.env
 npm run dev
 ```
 
-- Web: `http://localhost:5173`
+- Web: `http://localhost:3001`
 - API: `http://localhost:3333` (`/health` responde `{"status":"ok"}`)
 - Usuario demo (criado automaticamente em desenvolvimento): `demo@curriculo.com` / `123456`
+
+### Acesso externo (ngrok)
+
+O Vite repassa `/api` para a API (`API_PROXY_TARGET`, padrao `http://localhost:3000`), entao um tunel so
+serve front e API:
+
+```bash
+VITE_API_URL=/api npm run dev   # terminal 1
+ngrok http 3001                 # terminal 2
+```
+
+Abra o endereco `https://...ngrok-free.app` que o ngrok mostrar. Os dominios do ngrok ja estao liberados em
+`server.allowedHosts` (`frontend/vite.config.ts`). O PDF continua sendo gerado pela API local.
 
 ## Banco de dados (SQLite)
 
@@ -89,7 +102,7 @@ indisponiveis).
 ## Esqueci minha senha
 
 Ainda nao ha envio de e-mail: o link de redefinicao e impresso no terminal da API
-(`[forgot-password] email -> http://localhost:5173/reset-password?token=...`).
+(`[forgot-password] email -> http://localhost:3001/reset-password?token=...`).
 
 ## Exportacao PDF
 
@@ -98,7 +111,7 @@ injeta o curriculo e imprime a pagina. Por isso o PDF sai com as mesmas quebras 
 (papel A4/Carta, margens e escala ficam em Aparencia > Pagina).
 
 - O frontend precisa estar rodando e acessivel pela API. A API usa `PRINT_URL` e, se ausente, `WEB_URL`
-  (padrao `http://localhost:5173`). Em producao, aponte `PRINT_URL` para o frontend publicado.
+  (padrao `http://localhost:3001`). Em producao, aponte `PRINT_URL` para o frontend publicado.
 - Se a pagina nao abrir, a exportacao responde 503 com a URL tentada.
 - No maximo 2 PDFs sao gerados ao mesmo tempo (o link publico tambem gera PDF); acima disso, 429.
 
