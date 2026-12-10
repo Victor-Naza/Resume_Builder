@@ -6,6 +6,8 @@ import {
   type LocationParts
 } from "@curriculo/shared";
 import clsx from "clsx";
+import { useState } from "react";
+import { applyMask, displayMasked, maskWarning, type MaskKind } from "../../models/utils/input-masks";
 import { fieldLabelClass, inputClass, PanelShell } from "./PanelShell";
 
 interface HeaderEditorProps {
@@ -21,18 +23,30 @@ type TextField = {
   wide?: boolean;
   /** Sugestoes em lista (datalist): ajudam a preencher, mas aceitam qualquer texto. */
   options?: string[];
-  inputMode?: "numeric" | "text";
+  inputMode?: "numeric" | "tel" | "text";
+  /** Formata enquanto digita e avisa se ficar incompleto. */
+  mask?: MaskKind;
+  autoComplete?: string;
+  maxLength?: number;
 };
 
 const contactFields: TextField[] = [
   { key: "fullName", label: "Nome completo", placeholder: "Ex.: Maria Oliveira Santos", wide: true },
   { key: "role", label: "Cargo desejado", placeholder: "Ex.: Assistente administrativo(a)", wide: true },
   { key: "email", label: "E-mail", type: "email", placeholder: "Ex.: maria.santos@email.com" },
-  { key: "phone", label: "Telefone", type: "tel", placeholder: "Ex.: (85) 99999-0000" }
+  { key: "phone", label: "Telefone", type: "tel", placeholder: "Ex.: (85) 99999-0000", mask: "phone", inputMode: "tel", autoComplete: "tel" }
 ];
 
 const personalFields: TextField[] = [
-  { key: "birthDate", label: "Data de nascimento", placeholder: "Ex.: 15/04/1998", inputMode: "numeric" },
+  {
+    key: "birthDate",
+    label: "Data de nascimento",
+    placeholder: "dd/mm/aaaa",
+    inputMode: "numeric",
+    mask: "date",
+    autoComplete: "bday",
+    maxLength: 10
+  },
   { key: "nationality", label: "Nacionalidade", placeholder: "Ex.: Brasileira", options: ["Brasileira", "Brasileiro"] },
   { key: "driverLicense", label: "CNH (categoria)", placeholder: "Ex.: B", options: ["A", "B", "A e B", "C", "D", "E"] },
   {
@@ -56,6 +70,8 @@ const addressFields: Array<{ key: keyof LocationParts; label: string; placeholde
 ];
 
 export const HeaderEditor = ({ header, onChange }: HeaderEditorProps) => {
+  // O aviso de formato so aparece depois de sair do campo, para nao incomodar durante a digitacao.
+  const [blurred, setBlurred] = useState<Set<keyof HeaderContent>>(() => new Set());
   // Textos antigos ou vindos da importacao ("Rua X - Bairro Y, CE") aparecem ja separados.
   const parts = locationPartsOf(header);
   const display = header.location.trim();
@@ -65,18 +81,44 @@ export const HeaderEditor = ({ header, onChange }: HeaderEditorProps) => {
     onChange({ ...header, ...next, location: formatLocation(next) });
   };
 
-  const renderField = (field: TextField) => (
+  const renderField = (field: TextField) => {
+    const stored = header[field.key] ?? "";
+    const value = field.mask ? displayMasked(field.mask, stored) : stored;
+    const warning = field.mask && blurred.has(field.key) ? maskWarning(field.mask, value) : null;
+    const warningId = `header-${field.key}-warning`;
+
+    return (
     <label key={field.key} className={clsx(fieldLabelClass, field.wide && "sm:col-span-2")}>
       {field.label}
       <input
         type={field.type ?? "text"}
-        value={header[field.key] ?? ""}
+        value={value}
         placeholder={field.placeholder}
         inputMode={field.inputMode}
+        autoComplete={field.autoComplete}
+        maxLength={field.maxLength}
         list={field.options ? `header-${field.key}-options` : undefined}
-        onChange={(event) => onChange({ ...header, [field.key]: event.target.value })}
-        className={inputClass}
+        aria-invalid={warning ? true : undefined}
+        aria-describedby={warning ? warningId : undefined}
+        onChange={(event) =>
+          onChange({
+            ...header,
+            [field.key]: field.mask ? applyMask(field.mask, event.target.value, stored) : event.target.value
+          })
+        }
+        onFocus={() => setBlurred((current) => {
+          const next = new Set(current);
+          next.delete(field.key);
+          return next;
+        })}
+        onBlur={() => field.mask && setBlurred((current) => new Set(current).add(field.key))}
+        className={clsx(inputClass, warning && "border-amber-700/60")}
       />
+      {warning ? (
+        <span id={warningId} className="mt-1 block text-xs font-normal text-amber-800">
+          {warning}
+        </span>
+      ) : null}
       {field.options ? (
         <datalist id={`header-${field.key}-options`}>
           {field.options.map((option) => (
@@ -85,7 +127,8 @@ export const HeaderEditor = ({ header, onChange }: HeaderEditorProps) => {
         </datalist>
       ) : null}
     </label>
-  );
+    );
+  };
 
   return (
     <PanelShell title="Cabeçalho" description="Seus dados de contato no topo do currículo.">

@@ -641,7 +641,9 @@ export const locationPartsOf = (header: HeaderContent): LocationParts => {
 
 /** Dados pessoais preenchidos, com rotulo quando o valor sozinho fica ambiguo ("B" -> "CNH B"). */
 export const personalDetails = (header: HeaderContent): Array<{ key: "birthDate" | "nationality" | "driverLicense" | "maritalStatus"; label: string; value: string; text: string }> => {
-  const birthDate = (header.birthDate ?? "").trim();
+  // Data digitada so com numeros ("22102006") aparece como 22/10/2006.
+  const rawBirthDate = (header.birthDate ?? "").trim();
+  const birthDate = /^\d{8}$/.test(rawBirthDate) ? `${rawBirthDate.slice(0, 2)}/${rawBirthDate.slice(2, 4)}/${rawBirthDate.slice(4)}` : rawBirthDate;
   const nationality = (header.nationality ?? "").trim();
   const driverLicense = (header.driverLicense ?? "").trim();
   const maritalStatus = (header.maritalStatus ?? "").trim();
