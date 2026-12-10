@@ -64,12 +64,12 @@ npm run dev
 
 ### Acesso externo (ngrok)
 
-O Vite repassa `/api` para a API (`API_PROXY_TARGET`, padrao `http://localhost:3000`), entao um tunel so
-serve front e API:
+Com `VITE_API_URL="/api"` (padrao do `frontend/.env.example`), o Vite repassa `/api` para a API em
+`API_PROXY_TARGET`, entao um tunel so serve front e API, sem CORS:
 
 ```bash
-VITE_API_URL=/api npm run dev   # terminal 1
-ngrok http 3001                 # terminal 2
+npm run dev        # terminal 1
+ngrok http 3001    # terminal 2
 ```
 
 Abra o endereco `https://...ngrok-free.app` que o ngrok mostrar. Os dominios do ngrok ja estao liberados em
